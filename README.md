@@ -198,7 +198,7 @@ docker build -t vgc-gameplan-planner .
 docker run -p 8080:8080 -v "$PWD/public/sprites:/usr/share/nginx/html/sprites:ro" vgc-gameplan-planner
 ```
 
-`compose.yaml` runs the same image locked down (read-only, loopback port, limits) next to a team feed on the same address. To build with a feed of your own as the start feed: `--build-arg VITE_TEAM_FEED_URL=<address, or a path on the app's own site>`; an address on another site also has to be added to `connect-src` in `deploy/security-headers.inc`.
+`compose.yaml` runs the same image locked down (read-only, loopback port, limits) next to a team feed on the same address. To build with a feed of your own as the start feed: `--build-arg VITE_TEAM_FEED_URL=<address, or a path on the app's own site>`; an address on another site also needs `--build-arg CONNECT_SRC_ORIGIN=<its origin>`, which adds it to the image's `connect-src`. `compose.yaml` wants `PLANNER_TAG` in `.env` (see `.env.example`) and `docker network create vgc` once.
 
 The image runs nginx as a non-root user, fingerprinted assets are cached for a year, `index.html` is never cached. Commit `package-lock.json` (created by the first `npm install`) so `npm ci` gives reproducible builds.
 

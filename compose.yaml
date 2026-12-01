@@ -3,13 +3,15 @@ name: vgc-planner
 
 services:
   planner:
-    image: ${PLANNER_IMAGE:-vgc-planner}:${PLANNER_TAG:-local}
+    # The tag is the commit, kept in .env: an update never overwrites the image a rollback needs.
+    image: ${PLANNER_IMAGE:-vgc-planner}:${PLANNER_TAG:?set it in .env to the commit to run, see docs/access/DOCKER.md}
     build:
       context: .
       args:
         # A path on the app's own address; nginx hands it to vgc-meta-feed (deploy/nginx.conf).
         VITE_TEAM_FEED_URL: /vgc-meta/feed.json
-        GIT_SHA: ${GIT_SHA:-unknown}
+        CONNECT_SRC_ORIGIN: ${PLANNER_CONNECT_SRC:-}
+        GIT_SHA: ${PLANNER_TAG}
     # The image is built on the host (or loaded from a file), never pulled: "vgc-planner" is not ours on Docker Hub.
     pull_policy: never
     platform: linux/amd64
@@ -57,7 +59,7 @@ services:
         max-file: "3"
 
 networks:
-  # Shared with the VGC Meta stack; who creates it: docs/access/DOCKER.md, "Only one thing may create".
+  # Made once, by hand, for this stack and VGC Meta's: docker network create vgc
   vgc:
     external: true
     name: ${VGC_NETWORK:-vgc}
