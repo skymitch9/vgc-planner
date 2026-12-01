@@ -7,6 +7,7 @@ import { session } from '../state/account.ts';
 import { store } from '../state/instance.ts';
 import { openSignIn } from './account.ts';
 import { requestRender } from './bus.ts';
+import { copyText } from './clipboard.ts';
 import { esc, must } from './dom.ts';
 import { monIcon } from './icons.ts';
 import { formOf } from './names.ts';
@@ -67,7 +68,7 @@ export async function openShareDialog(planId: string): Promise<void> {
         label: 'Copy link',
         run: (ov) => {
           must<HTMLInputElement>('#share-url', ov).select();
-          void navigator.clipboard.writeText(url).then(() => toast('Link copied'), () => toast('Copy failed. Select the link and copy it manually.', true));
+          void copyText(url).then((ok) => (ok ? toast('Link copied') : toast('Copy failed. Select the link and copy it manually.', true)));
           return false;
         },
       },
@@ -122,7 +123,7 @@ export async function stopSharingPlan(planId: string): Promise<boolean> {
 export function copyShareLink(planId: string): void {
   const token = session.shared.get(planId);
   if (!token) return;
-  void navigator.clipboard.writeText(shareUrl(token)).then(() => toast('Link copied'), () => toast('Copy failed. Open Share to copy it by hand.', true));
+  void copyText(shareUrl(token)).then((ok) => (ok ? toast('Link copied') : toast('Copy failed. Open Share to copy it by hand.', true)));
 }
 
 function sharedListHTML(): string {

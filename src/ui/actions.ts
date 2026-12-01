@@ -10,6 +10,7 @@ import type { Side, SlotKind, Team } from '../domain/types.ts';
 import { loadDex } from '../infra/dex-loader.ts';
 import { store } from '../state/instance.ts';
 import { requestRender } from './bus.ts';
+import { copyText } from './clipboard.ts';
 import { esc, must } from './dom.ts';
 import { monIcon } from './icons.ts';
 import { formOf } from './names.ts';
@@ -337,7 +338,7 @@ export async function showExport(scope: ExportScope): Promise<void> {
         label: 'Copy',
         run: () => {
           must<HTMLTextAreaElement>('#exp').select();
-          void navigator.clipboard.writeText(json).then(() => toast('Copied to clipboard'), () => toast('Copy failed. Select the text and copy it manually.', true));
+          void copyText(json).then((ok) => (ok ? toast('Copied to clipboard') : toast('Copy failed. Select the text and copy it manually.', true)));
           return false;
         },
       },
@@ -376,8 +377,7 @@ export function copyShowdownPaste(teamId: string): void {
   const found = teamShowdown(teamId);
   if (!found) return;
   const fallback = (): void => { void showShowdownExport(teamId, 'Copy failed. The text is selected: press Ctrl+C (Cmd+C) to copy it.'); };
-  if (!navigator.clipboard) { fallback(); return; }
-  navigator.clipboard.writeText(found.text).then(() => toast('Showdown paste copied'), fallback);
+  void copyText(found.text).then((ok) => (ok ? toast('Showdown paste copied') : fallback()));
 }
 
 /** Downloads the team as a Showdown paste, named after the team. */
@@ -401,7 +401,7 @@ export async function showShowdownExport(teamId: string, problem?: string): Prom
         label: 'Copy',
         run: () => {
           must<HTMLTextAreaElement>('#exp-sd').select();
-          void navigator.clipboard.writeText(text).then(() => toast('Showdown paste copied'), () => toast('Copy failed. Select the text and copy it manually.', true));
+          void copyText(text).then((ok) => (ok ? toast('Showdown paste copied') : toast('Copy failed. Select the text and copy it manually.', true)));
           return false;
         },
       },
