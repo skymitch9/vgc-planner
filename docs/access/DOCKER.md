@@ -105,7 +105,7 @@ docker compose up -d --wait                  # returns when the health check pas
 
 Size: at most 0.5 CPU and 64 MB of the host while running; the BuildKit build took 25 s under a 2 CPU / 2 GB limit (its peak was not measured) and can be done elsewhere and carried over with `docker save` / `docker load`.
 
-It answers on `http://127.0.0.1:5173` of that host only (`PLANNER_PORT` changes it). Other devices reach it through the host's private HTTPS proxy, pointed at that port: inside the private network only, never public. HTTPS matters: over plain http to another machine, browsers switch off the clipboard, so the Copy buttons fail.
+It answers on `http://127.0.0.1:5173` of that host only (`PLANNER_PORT` changes it). Other devices reach it through the host's private HTTPS proxy, pointed at that port: inside the private network only, never public. Plain http to another machine also works: a page there is not a secure context, so browsers give it no Clipboard API, and the Copy buttons use the copy command instead (`src/ui/clipboard.ts`; before 2026-12-01 they failed).
 
 **The `vgc` network is made by hand, once: `docker network create vgc`.** Both stacks join it as `external` (VGC Meta's compose.yaml on its Docker branch, read 2026-12-01), so they start and stop in any order and neither `down` removes it. Missing, compose says `network vgc declared as external, but could not be found`: create it.
 
@@ -177,5 +177,6 @@ Loopback port only · uid 101 · read-only root with a 16 MB `/tmp` in memory ·
 | VGC Meta's feed server code (its Docker branch's draft, run in a Node container on the shared network with a made-up feed) | feed and pastes 200 through the proxy; `library.json`, `health` and other paths refused |
 | Page without its bundles | health check fails and names the missing file |
 | Chromium, desktop and emulated phone | Top teams through the proxy with icons, team made, Export all, import into a second profile, survives a reload, no page error or CSP violation; the only console errors are the two 404s from `/api` |
+| Plain http at a name that is not this machine (2026-12-01 09:16, headless Chromium, desktop and emulated phone, `isSecureContext` false) | Top teams, team made, the three Copy buttons (each pasted back), a made-up backup imported, download. The same run on the image before: no message at all from the top bar's Copy, an error from the dialog's. Two console lines are normal: the ignored `Cross-Origin-Opener-Policy` and the 404s from `/api`. NOT tried: Copy link (needs an account), a real phone, Safari, Firefox |
 | `npm run check` | 330 of 330 before, 336 of 336 after (six new tests) |
 | `npm run test:e2e` against the container | stops where KI-1 says it does (that entry's 2026-12-01 line) |
