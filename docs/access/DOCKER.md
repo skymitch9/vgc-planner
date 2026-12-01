@@ -1,6 +1,6 @@
 # Docker: run the planner on a Linux Docker host
 
-> Audience: future Claude sessions and the owner. Status: TRACKED in a PUBLIC repo (no host names, addresses or tailnet names here, ever; they live in the private runbook). Last verified: 2026-12-01 ~02:00 Phoenix (that pass: tags, network, file modes, the CSP argument; the rest at ~00:48), on this PC's Docker Desktop only, with made-up data (the table under "What was tested"). NOT checked: a Linux Docker host, an HTTPS proxy in front, a real phone, the VGC Meta stack itself, the real coach, `create_host_path: false` (Docker Desktop creates the missing folder anyway; Linux should refuse to start).
+> Audience: future Claude sessions and the owner. Status: TRACKED in a PUBLIC repo (no host names, addresses or tailnet names here, ever; they live in the private runbook). Last verified: 2026-12-01 ~02:00 Phoenix (that pass: tags, network, file modes, the CSP argument; the rest at ~00:48; "Importing from the coach": its curl lines at 04:17 against VGC Meta's coach server code with a made-up token, not a container), on this PC's Docker Desktop only, with made-up data (the table under "What was tested"). NOT checked: a Linux Docker host, an HTTPS proxy in front, a real phone, the VGC Meta stack itself, the coach in its container, `create_host_path: false` (Docker Desktop creates the missing folder anyway; Linux should refuse to start).
 
 ## What runs
 
@@ -11,7 +11,7 @@ One container, `planner`: nginx 1.30 (non-root, uid 101) serving the built app. 
 | The app (`dist/`, with the 1,025 profile pictures) | In the image |
 | Pokémon and item icons (`public/sprites`, git-ignored artwork) | NOT in the image: mounted read-only from `${VGC_DATA}/planner/sprites` |
 | VGC Meta's team feed (Top teams) | nginx hands `/vgc-meta/feed.json`, `/vgc-meta/feed-*.json` and `/vgc-meta/pastes/*.txt` to `vgc-meta-feed:4400` on the shared `vgc` network, GET only. Built in as the start feed (`VITE_TEAM_FEED_URL=/vgc-meta/feed.json` in compose.yaml), so it follows whatever address the page was opened on |
-| VGC Meta's coach (4410) | Not needed to run, and the planner never calls it by itself. **Importing by address does**: the Import dialog's "…or fetch from a URL" and `?import=<url>` links make the BROWSER fetch whatever address they are given, such as the coach's `/api/planner/pack`. This image blocks that one; "Importing from the coach" below has the way round |
+| VGC Meta's coach (4410) | Not needed to run, and the planner never calls it by itself. **Importing by address does**: the Import dialog's "…or fetch from a URL" and `?import=<url>` links make the BROWSER fetch whatever address they are given, such as the coach's `/api/planner/pack`. This image blocks that one, and the coach on the server wants a token that a page cannot send: "Importing from the coach" below has the way that works |
 | VGC Meta's capture (4420) | Not needed: nothing in `src/` calls it |
 | Accounts API (`server/`, Cloudflare Worker + D1) | Not included. `/api/*` answers 404 JSON and the app hides sign-in, exactly as it runs on the PC today |
 | pokepast.es, vrpastes, Showdown replays | The BROWSER fetches them; the container needs no internet |
@@ -58,21 +58,33 @@ The app already has the feature: signed in, every edit goes to `/api` about 1.5 
 
 ## Importing from the coach (matchup pack, replays)
 
-Import by address from the coach does not work on this image as built: its `connect-src` lists no coach, and the coach answers only pages on `http://localhost[:port]` unless told otherwise. (pokepast.es, vrpastes and Showdown replays are listed.) **Fetch the file, then import it**, on the host or over an SSH forward of 4410:
+Import by address from the coach does not work on this image as built: its `connect-src` lists no coach. With VGC Meta's coach on the server it cannot work at all: that coach wants a token in a header with every request, and a page cannot send it. (pokepast.es, vrpastes and Showdown replays need nothing.) **Fetch the file, then import it**, on the server or over an SSH forward of 4410.
+
+The token goes to curl in a file, never in the command line: a `$(cat …)` there ends up in the process list. The file has one line, `X-VGC-Coach-Token: <the token>`. Make it once, readable by you only and outside any repo, from the bare token (VGC Meta's `docs/access/DOCKER.md` says where that is kept):
 
 ```bash
-curl -fo my-team-pack.json "http://127.0.0.1:4410/api/planner/pack?team=my-team.txt&top=12"   # in PowerShell: curl.exe
+( umask 077; { printf 'X-VGC-Coach-Token: '; cat <token file>; } > coach-header.txt )
+curl -f -H "@coach-header.txt" -o my-team-pack.json "http://127.0.0.1:4410/api/planner/pack?team=my-team.txt&top=12"
 ```
+
+In PowerShell (the quotes around `@…` are needed there):
+
+```powershell
+[IO.File]::WriteAllText("$PWD/coach-header.txt", 'X-VGC-Coach-Token: ' + (Get-Content -Raw <token file>).Trim())
+curl.exe -f -H "@coach-header.txt" -o my-team-pack.json "http://127.0.0.1:4410/api/planner/pack?team=my-team.txt&top=12"
+```
+
+A 403 (curl ends with 22 and writes no file) means a missing or wrong token. A coach started without a token, as `npm run coach` does by default on a PC, needs no `-H`.
 
 Then **Import** → tab **Backup file (JSON)** → choose `my-team-pack.json` → **Import**. Same 2,000,000-byte cap as any backup.
 
-To have the address work instead, three things are needed (**the whole chain was never tried**; only the first was, with a made-up answer for the coach):
+**Only for a coach without a token** (never the one on the server): to have the address work instead, three things are needed (**the whole chain was never tried**; only the first was, with a made-up answer for the coach):
 
 1. Build with one extra origin: `PLANNER_CONNECT_SRC=http://127.0.0.1:4410` in `.env`, then build under a tag this host does not have yet (the commit plus `-coach`, for one). It takes one exact origin: https, or http on localhost / 127.0.0.1; anything else fails the build. Empty, the default, leaves the policy byte for byte as it is (`deploy/connect-src.ts`).
 2. `VGC_COACH_ALLOWED_ORIGINS=<this planner's address>` on the coach.
-3. A coach the BROWSER can reach: `127.0.0.1` is the device the page is open on, so the PC needs the SSH forward and a phone has none. The browser may also ask before a site may talk to the local machine.
+3. A coach the BROWSER can reach: `127.0.0.1` is the device the page is open on, so it works on the PC that runs that coach and not on a phone. The browser may also ask before a site may talk to the local machine.
 
-Do not proxy the coach through this nginx without thought: the coach has no password, and its login check goes by headers that such a path would not carry.
+Do not proxy the coach through this nginx: the token is the coach's only lock against whoever can open its port (its login check goes by headers that such a path would not carry), and an nginx that added the token would hand the coach to everyone who can open the planner.
 
 ## First run on a host
 
