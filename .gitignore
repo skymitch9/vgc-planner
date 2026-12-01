@@ -1,6 +1,7 @@
 node_modules/
 dist/
 public/sprites/
+.env
 .env.local
 .env.*.local
 .dev.vars
