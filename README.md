@@ -181,7 +181,7 @@ The shape (fields not listed here are ignored; at most 2,000 entries):
 
 Each paste is plain Showdown text. A Pokémon with an `EVs:` line (Stat Points, in Champions) keeps it and is marked **Confirmed**. One without gets the most used spread for that Pokémon from the [usage data](#legality-and-usage-data) (its Mega's when it holds the stone, with the player's nature when one is given) and is marked **Estimated**, in the preview, in a toast when it's loaded, and with an "Estimated spread" chip on the team page until you edit that Pokémon's Stat Points.
 
-**Pointing the app at a feed:** paste the feed's address into the field at the top of the Top teams window and press Load; it's remembered in this browser. Production builds start with no feed; the dev server starts with `http://localhost:4400/feed.json`, so a folder holding a `feed.json` can be served locally with `npx serve <folder> -l 4400 --cors`. The site must allow cross-origin reads (CORS), and a deployment that keeps the Content-Security-Policy must add the feed's origin to `connect-src`. The browser fetches the feed and pastes directly (no cookies, nothing through our server), and a paste on a different site than its feed is refused.
+**Pointing the app at a feed:** paste the feed's address into the field at the top of the Top teams window and press Load; it's remembered in this browser. Production builds start with no feed unless `VITE_TEAM_FEED_URL` is set at build time; the dev server starts with `http://localhost:4400/feed.json`, so a folder holding a `feed.json` can be served locally with `npx serve <folder> -l 4400 --cors`. The site must allow cross-origin reads (CORS), and a deployment that keeps the Content-Security-Policy must add the feed's origin to `connect-src`. The browser fetches the feed and pastes directly (no cookies, nothing through our server), and a paste on a different site than its feed is refused.
 
 ## Sprites
 
@@ -194,8 +194,11 @@ The build is a static site (`dist/`): any static host works. Requirements: serve
 ```bash
 npm run sprites          # optional but recommended
 docker build -t vgc-gameplan-planner .
-docker run -p 8080:8080 vgc-gameplan-planner     # http://localhost:8080, health check at /healthz
+# http://localhost:8080, health check at /healthz; the icons are mounted, not baked into the image
+docker run -p 8080:8080 -v "$PWD/public/sprites:/usr/share/nginx/html/sprites:ro" vgc-gameplan-planner
 ```
+
+`compose.yaml` runs the same image locked down (read-only, loopback port, limits) next to a team feed on the same address. To build with a feed of your own as the start feed: `--build-arg VITE_TEAM_FEED_URL=<address, or a path on the app's own site>`; an address on another site also has to be added to `connect-src` in `deploy/security-headers.inc`.
 
 The image runs nginx as a non-root user, fingerprinted assets are cached for a year, `index.html` is never cached. Commit `package-lock.json` (created by the first `npm install`) so `npm ci` gives reproducible builds.
 

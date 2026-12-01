@@ -1,0 +1,15 @@
+# Default deny: only what the build reads reaches the Docker daemon. Secrets (.env, .dev.vars), local databases
+# (.wrangler), node_modules, dist, docs and the git-ignored artwork (public/sprites) can't end up in an image.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.ts
+!index.html
+!src
+!public
+!deploy
+public/sprites
+**/.env*
+**/.dev.vars*
+**/*.log
