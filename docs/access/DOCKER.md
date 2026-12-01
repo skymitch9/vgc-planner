@@ -1,6 +1,6 @@
 # Docker: run the planner on a Linux Docker host
 
-> Audience: future Claude sessions and the owner. Status: TRACKED in a PUBLIC repo (no host names, addresses or tailnet names here, ever; they live in the private runbook). Last verified: 2026-12-01 ~00:48 Phoenix, on this PC's Docker Desktop only, with made-up data (the table under "What was tested"). NOT checked: a Linux Docker host, an HTTPS proxy in front, a real phone, the VGC Meta stack itself, a full BuildKit build (`docker compose build` was run with the two npm steps stubbed; the real image came from the classic builder, with a CPU and memory cap), `create_host_path: false` (Docker Desktop creates the missing folder anyway; Linux should refuse to start).
+> Audience: future Claude sessions and the owner. Status: TRACKED in a PUBLIC repo (no host names, addresses or tailnet names here, ever; they live in the private runbook). Last verified: 2026-12-01 ~02:00 Phoenix (that pass: tags, network, file modes, the CSP argument; the rest at ~00:48), on this PC's Docker Desktop only, with made-up data (the table under "What was tested"). NOT checked: a Linux Docker host, an HTTPS proxy in front, a real phone, the VGC Meta stack itself, the real coach, `create_host_path: false` (Docker Desktop creates the missing folder anyway; Linux should refuse to start).
 
 ## What runs
 
@@ -11,7 +11,8 @@ One container, `planner`: nginx 1.30 (non-root, uid 101) serving the built app. 
 | The app (`dist/`, with the 1,025 profile pictures) | In the image |
 | Pokémon and item icons (`public/sprites`, git-ignored artwork) | NOT in the image: mounted read-only from `${VGC_DATA}/planner/sprites` |
 | VGC Meta's team feed (Top teams) | nginx hands `/vgc-meta/feed.json`, `/vgc-meta/feed-*.json` and `/vgc-meta/pastes/*.txt` to `vgc-meta-feed:4400` on the shared `vgc` network, GET only. Built in as the start feed (`VITE_TEAM_FEED_URL=/vgc-meta/feed.json` in compose.yaml), so it follows whatever address the page was opened on |
-| VGC Meta's coach (4410) and capture (4420) | Not needed: the planner never calls them (searched 2026-12-01: 4400 is the only port in `src/`) |
+| VGC Meta's coach (4410) | Not needed to run, and the planner never calls it by itself. **Importing by address does**: the Import dialog's "…or fetch from a URL" and `?import=<url>` links make the BROWSER fetch whatever address they are given, such as the coach's `/api/planner/pack`. This image blocks that one; "Importing from the coach" below has the way round |
+| VGC Meta's capture (4420) | Not needed: nothing in `src/` calls it |
 | Accounts API (`server/`, Cloudflare Worker + D1) | Not included. `/api/*` answers 404 JSON and the app hides sign-in, exactly as it runs on the PC today |
 | pokepast.es, vrpastes, Showdown replays | The BROWSER fetches them; the container needs no internet |
 
@@ -55,27 +56,46 @@ The app already has the feature: signed in, every edit goes to `/api` about 1.5 
 
 **Recommendation: C**, as its own PR, after A runs on the host. Before it: the sign-in. Discord or Google needs an OAuth app whose redirect is `<https address>/api/auth/<provider>/callback`, two secrets per provider on the host (`DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, or the `GOOGLE_` pair, as files), `APP_URL` set to the https address, and outbound internet from the API container at sign-in. The local test sign-in refuses anything but localhost, rightly; trusting the private network's identity header instead would be a new way in, so a security decision of the owner's. Whether the providers accept the private https name as a redirect was not checked. Account limits: 200 teams, 1,000 gameplans, 5 MB, 512 KB per request. Player details stay on the device even then.
 
-## First run on a host
+## Importing from the coach (matchup pack, replays)
 
-Needs Docker with compose v2 (`start_interval` in the health check needs Engine 25+), on linux/amd64.
+Import by address from the coach does not work on this image as built: its `connect-src` lists no coach, and the coach answers only pages on `http://localhost[:port]` unless told otherwise. (pokepast.es, vrpastes and Showdown replays are listed.) **Fetch the file, then import it**, on the host or over an SSH forward of 4410:
 
 ```bash
-# The stack folder is the checkout: /opt/stacks/vgc-planner/compose.yaml, project name vgc-planner
-git clone https://github.com/skymitch9/vgc-planner.git /opt/stacks/vgc-planner && cd /opt/stacks/vgc-planner
-docker network inspect vgc >/dev/null        # must exist already: the VGC Meta stack makes it, so start that first (below)
-cp .env.example .env                         # every value may stay empty: the defaults are in compose.yaml
-sudo mkdir -p /srv/vgc/planner               # ${VGC_DATA}/planner
+curl -fo my-team-pack.json "http://127.0.0.1:4410/api/planner/pack?team=my-team.txt&top=12"   # in PowerShell: curl.exe
+```
+
+Then **Import** → tab **Backup file (JSON)** → choose `my-team-pack.json` → **Import**. Same 2,000,000-byte cap as any backup.
+
+To have the address work instead, three things are needed (**the whole chain was never tried**; only the first was, with a made-up answer for the coach):
+
+1. Build with one extra origin: `PLANNER_CONNECT_SRC=http://127.0.0.1:4410` in `.env`, then build under a tag this host does not have yet (the commit plus `-coach`, for one). It takes one exact origin: https, or http on localhost / 127.0.0.1; anything else fails the build. Empty, the default, leaves the policy byte for byte as it is (`deploy/connect-src.ts`).
+2. `VGC_COACH_ALLOWED_ORIGINS=<this planner's address>` on the coach.
+3. A coach the BROWSER can reach: `127.0.0.1` is the device the page is open on, so the PC needs the SSH forward and a phone has none. The browser may also ask before a site may talk to the local machine.
+
+Do not proxy the coach through this nginx without thought: the coach has no password, and its login check goes by headers that such a path would not carry.
+
+## First run on a host
+
+Needs Docker with compose v2 (`start_interval` in the health check needs Engine 25+) and BuildKit (the default; `COPY --chmod` needs it), on linux/amd64. `/opt/homelab` belongs to root, mode 0750: use a root shell (`sudo -i`).
+
+```bash
+# The stack folder is the checkout: /opt/homelab/vgc-planner/compose.yaml, project name vgc-planner
+git clone https://github.com/skymitch9/vgc-planner.git /opt/homelab/vgc-planner && cd /opt/homelab/vgc-planner
+docker network create vgc                    # ONCE per host, for this stack and VGC Meta's; "already exists" is fine
+cp .env.example .env                         # only PLANNER_TAG must be set (below); the rest have defaults
+mkdir -p /srv/vgc/planner                    # ${VGC_DATA}/planner
 # Icons: copy an existing checkout's public/sprites to ${VGC_DATA}/planner/sprites (about 50 MB, 3,000 files,
 # world-readable), or make them on the host (needs git and node): npm run sprites, then copy public/sprites there.
-GIT_SHA=$(git rev-parse --short HEAD) docker compose build
+sha=$(git rev-parse --short=12 HEAD)
+PLANNER_TAG=$sha docker compose build && sed -i "s/^PLANNER_TAG=.*/PLANNER_TAG=$sha/" .env
 docker compose up -d --wait                  # returns when the health check passes
 ```
 
-Size: at most 0.5 CPU and 64 MB of the host while running; the build took a minute under a 2 CPU / 2 GB limit (its peak was not measured) and can be done elsewhere and carried over with `docker save` / `docker load`.
+Size: at most 0.5 CPU and 64 MB of the host while running; the BuildKit build took 25 s under a 2 CPU / 2 GB limit (its peak was not measured) and can be done elsewhere and carried over with `docker save` / `docker load`.
 
 It answers on `http://127.0.0.1:5173` of that host only (`PLANNER_PORT` changes it). Other devices reach it through the host's private HTTPS proxy, pointed at that port: inside the private network only, never public. HTTPS matters: over plain http to another machine, browsers switch off the clipboard, so the Copy buttons fail.
 
-⚠️ **Only one thing may create the `vgc` network.** This stack joins it as `external`. If VGC Meta's compose file creates it (no `external: true`, its draft of 2026-12-01), start VGC Meta FIRST and never create it by hand: compose refuses a network it did not make ("has incorrect label com.docker.compose.network", reproduced 2026-12-01), and VGC Meta's `down` cannot remove it while the planner is attached. With `external: true` in both files, create it once by hand and the order stops mattering.
+**The `vgc` network is made by hand, once: `docker network create vgc`.** Both stacks join it as `external` (VGC Meta's compose.yaml on its Docker branch, read 2026-12-01), so they start and stop in any order and neither `down` removes it. Missing, compose says `network vgc declared as external, but could not be found`: create it.
 
 ⚠️ From Git Bash on Windows, a build argument that starts with `/` is rewritten into a Windows path (`/vgc-meta/feed.json` became `C:/Program Files/Git/vgc-meta/feed.json`, 2026-12-01). Use compose, or `MSYS_NO_PATHCONV=1`. The app now ignores such a value instead of showing it.
 
@@ -93,13 +113,22 @@ The health check fetches the page, checks it is the planner's, and fetches the s
 
 ## Update and roll back
 
+Every image is tagged with its commit, and `.env` says which one runs. An update adds an image and overwrites none, and a plain `docker compose up -d` keeps to the one in `.env`. Root shell, in the stack folder:
+
 ```bash
-# update: build under a new tag, then switch to it
-docker image tag vgc-planner:local vgc-planner:previous
-git pull --ff-only && GIT_SHA=$(git rev-parse --short HEAD) docker compose build && docker compose up -d --wait
-# roll back
-PLANNER_TAG=previous docker compose up -d --wait
+# update: build the new commit under its own tag, and only then switch .env to it
+git pull --ff-only && git status --short     # must list no files: the tag has to mean the commit
+grep ^PLANNER_TAG= .env                      # note it: this is the way back
+sha=$(git rev-parse --short=12 HEAD)
+{ docker image inspect "vgc-planner:$sha" >/dev/null 2>&1 || PLANNER_TAG=$sha docker compose build; } &&
+  sed -i "s/^PLANNER_TAG=.*/PLANNER_TAG=$sha/" .env && docker compose up -d --wait
+
+# roll back: an older tag; nothing is built
+docker image ls vgc-planner                  # the tags this host has
+sed -i "s/^PLANNER_TAG=.*/PLANNER_TAG=<older tag>/" .env && docker compose up -d --wait
 ```
+
+⚠️ Never run a bare `docker compose build` after `git pull`: it would build the new commit under the OLD tag, the one still in `.env`. Old images are removed by hand and by name (`docker image rm vgc-planner:<tag>`), keeping the one that runs and the last good one.
 
 Nothing on the server has a schema, so any version can replace any other. Browser data is different: a newer app may save the library in a newer format, so **Export all** before an update that changes `LIBRARY_SCHEMA_VERSION` in `src/domain/codec.ts`. `docker compose down` is safe (the sprites are a bind mount, and the `vgc` network is external). The open tab keeps its old version until it is reloaded.
 
@@ -109,7 +138,7 @@ Nothing on the server has a schema, so any version can replace any other. Browse
 |---|---|---|
 | Teams, gameplans | each browser | **Export all** (above). The only copy; no server job can take it |
 | Icons | `${VGC_DATA}/planner/sprites` | none needed: regenerated with `npm run sprites`, or copied from a checkout |
-| Settings | `.env` (no secrets) | none needed: every value has a default |
+| Settings | `.env` (no secrets) | none needed: only `PLANNER_TAG` has no default, and it is the commit to run |
 | The app | git | — |
 
 So this stack has no `vgc-planner-data` volume and writes nothing under `/srv/backup/vgc-planner` (a folder the owner could keep his **Export all** files in), and it has no secret file to create.
@@ -122,15 +151,19 @@ Loopback port only · uid 101 · read-only root with a 16 MB `/tmp` in memory ·
 
 | Check | Result |
 |---|---|
-| Image | 10.8 MB compressed, 40.4 MB on disk, linux/amd64 |
+| Image | 10.8 MB compressed, 40.4 MB on disk, linux/amd64 (12.4 and 46.2 MB from the umask 077 checkout below) |
 | Idle | 2.8 to 3.6 MB (`docker stats`), 0.00% CPU, 3 processes; VmRSS 6.8 MB master + 3.9 MB worker, mostly shared |
 | A 1.2 MB feed of 2,000 made-up teams | arrives whole (same SHA-256), plain, gzipped, and to three slow clients at once; nginx spools it in `/tmp` and says so in a [warn] line, which is normal |
-| Update and rollback as written above | newer image healthy, `PLANNER_TAG=previous` healthy with the old label |
+| Update and rollback by tag in `.env` (test names, two made-up tags) | forward, back, plain `up`, forward: each time the right image and label, healthy, and neither image's ID changed. No `PLANNER_TAG`: refused with a sentence |
+| Network missing | `network … declared as external, but could not be found`; after `docker network create`, healthy |
+| Built with BuildKit from a checkout made under umask 077 (files 0600, folders 0700) | config 0644, health script 0555, every served file readable by uid 101, healthy |
+| `CONNECT_SRC_ORIGIN` unset | the headers file and the served policy identical to before the argument existed (SHA-256, `cmp`) |
+| `?import=http://127.0.0.1:4410/…` in Chromium | unset: blocked by the CSP, and the dialog says it could not be reached. Set to that origin: the request goes out. Set to a bad value: the build fails |
 | Start, restart and recreate to healthy | 1.4 to 2.7 s |
 | `kill -9` of nginx inside the container | Docker restarted it, healthy again in 1.4 s |
 | Feed container gone | feed 502 in under 4 s; planner stays healthy, and starts without it |
 | VGC Meta's feed server code (its Docker branch's draft, run in a Node container on the shared network with a made-up feed) | feed and pastes 200 through the proxy; `library.json`, `health` and other paths refused |
 | Page without its bundles | health check fails and names the missing file |
 | Chromium, desktop and emulated phone | Top teams through the proxy with icons, team made, Export all, import into a second profile, survives a reload, no page error or CSP violation; the only console errors are the two 404s from `/api` |
-| `npm run check` | 330 of 330 before, 333 of 333 after (three new tests) |
+| `npm run check` | 330 of 330 before, 336 of 336 after (six new tests) |
 | `npm run test:e2e` against the container | stops where KI-1 says it does (that entry's 2026-12-01 line) |
