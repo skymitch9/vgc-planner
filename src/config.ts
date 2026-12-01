@@ -4,6 +4,22 @@
  */
 const env = import.meta.env as ImportMetaEnv | undefined;
 
+const LOCAL_DEV_FEED = 'http://localhost:4400/feed.json';
+
+/**
+ * The team feed a build starts with. A path ("/vgc-meta/feed.json") means "on this site": it is made absolute with
+ * the page's address, so one build works from a desktop and from a phone, where "localhost" is another machine.
+ * Without a setting: the local feed in development, none in production builds.
+ */
+export function defaultFeedUrl(setting: string | undefined, dev: boolean, origin: string | undefined): string {
+  const text = setting?.trim() ?? '';
+  if (!text) return dev ? LOCAL_DEV_FEED : '';
+  try {
+    const url = new URL(text, origin);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : '';
+  } catch { return ''; }
+}
+
 export const config = {
   sprites: {
     /** Base URL for Pokémon and item icons. The local copy in public/sprites (npm run sprites), unless a CDN is set. */
@@ -29,8 +45,9 @@ export const config = {
     /**
      * The feed the "★ Top teams" picker opens with until the user picks one. None in production builds: a team feed
      * is something the user chooses. In development, a feed served locally (e.g. `npx serve <dir> -l 4400 --cors`).
+     * `VITE_TEAM_FEED_URL` at build time replaces either.
      */
-    defaultUrl: env?.DEV ? 'http://localhost:4400/feed.json' : '',
+    defaultUrl: defaultFeedUrl(env?.VITE_TEAM_FEED_URL, env?.DEV ?? false, globalThis.location?.origin),
     timeoutMs: 15_000,
     /** Size caps for what a feed site sends back. */
     maxFeedChars: 3_000_000,
