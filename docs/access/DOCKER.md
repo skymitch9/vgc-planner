@@ -29,7 +29,7 @@ One container, `planner`: nginx 1.30 (non-root, uid 101) serving the built app. 
 
 1. Old address `http://localhost:5173` (start the dev server if it is down), in the browser profile that has the teams. Close every other planner tab and reload this one (KI-4). Note how many teams and gameplans it shows.
 2. Sidebar **Export all** → **Download .json** (`vgc-gameplans-all.json`). Keep two copies, one off this PC.
-3. **Look at the file's size.** The importer refuses a chosen file, and a fetched one, over **2,000,000 bytes**; the exporter has no cap. Over it: export team by team (a team page's **Export**), or paste the JSON into the Import box, which has no size check in the code (the paste route was not tried).
+3. **Look at the file's size.** The importer refuses a chosen file, and a fetched one, over **2,000,000 bytes**; the exporter has no cap. Over it: export team by team (a team page's **Export team**), or paste the JSON into the Import box, which has no size check in the code (the paste route was not tried).
 4. Get the file to the other device. New address: **Import** → tab **Backup file (JSON)** → choose the file → **Import**. Into an EMPTY planner only, and once. (Tested 2026-12-01 with one made-up team between two separate browser profiles, the second emulating a phone. Never drilled with the real library.)
 5. Compare the team and gameplan counts with step 1, and open a few. Only then rely on it. Never clear the old browser's data before this.
 6. By hand on each device: the official team list's **player details** (never exported, by design), theme, zoom.
