@@ -8,6 +8,8 @@ Each step is marked **DRILLED** (actually done in this checkout) or **INFERRED**
 
 The owner's teams and gameplans live in **browser `localStorage` on this machine** and nowhere else. No account sign-in is configured for this checkout (the Discord / Google client names in `.dev.vars` are empty, the local API `npm run dev:api` is not running, and `.wrangler/` — the local D1 database — does not exist), so nothing syncs to a server. Git does not hold it. Clearing site data, a different browser profile, or a stale second tab (KNOWN_ISSUES KI-4) loses it.
 
+**The Docker image does not change this** ([DOCKER.md](DOCKER.md)): its data is in each browser too, under the new address.
+
 **Mitigation (owner action, no code):** in the planner sidebar press **Export all** → the **Export JSON** dialog → save the file somewhere backed up (OneDrive / 1Password document). Restore = sidebar **Import** → tab **Backup file (JSON)** → choose the file (merges by team name). Do this after any session that changes teams. Not drilled as a restore in this checkout; the import path is unit-tested by the codec tests.
 
 ## 1 · Code

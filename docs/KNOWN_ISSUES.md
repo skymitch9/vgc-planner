@@ -8,12 +8,14 @@ Each entry carries: Symptom · Status (ACCEPTED/WAIVED/BLOCKED/WATCHING) · Why 
 - **Symptom:** the browser smoke test creates a team and gameplan fine, then waits forever for a turn result's HP row. Measured 2026-10-10 by the legal-targets agent against an unmodified `main` served from a throwaway worktree, so it predates every branch of this session.
 - **Status:** WATCHING. Unverified on 2026-10-11: the smoke test has not been re-run since 2026-10-10, so whether it still times out on today's `main` is unknown.
 - **Why tolerated:** unit tests (192 then; 239 on `main` after PR #4, as reported 2026-10-11 13:25) cover the simulation; the smoke test's earlier steps still pass; the likely cause is the damage calculator chunk not loading in that environment, not a product defect seen by users (not confirmed).
+- **2026-12-01, against the Docker image (the Docker PR):** still times out at the same line. The calculator is NOT the cause there: the failure screenshot shows its result on the turn card (HP bars, speed order, Grassy Terrain), while the test waits for a visible `.turn-result .hp-row`. Not diagnosed further, and not compared with a fresh run of `main`.
 - **What would change it:** a run of `npm run build && npm run preview` + `npm run test:e2e` that passes, or a diagnosis showing a real regression (then it becomes a TODO item).
 
 ## KI-2 · A deployed build cannot reach a team feed until the production CSP allows its origin
 - **Symptom:** in production the `connect-src` of the Content-Security-Policy (`public/_headers`, `deploy/security-headers.inc`) does not list any feed origin, so the Top teams picker's feed fetch is blocked there. Local dev has no CSP and works (measured 2026-10-10, PR #3).
 - **Status:** ACCEPTED until App 2 (vgc-meta) has a public home. Re-read 2026-10-11: both files still carry `connect-src 'self' https://cloudflareinsights.com https://pokepast.es https://vrpaste-backend.vercel.app https://replay.pokemonshowdown.com` — no feed origin.
 - **Why tolerated:** the feed only exists on localhost:4400 today (owner decision 2026-10-10: run App 2 locally until happy); adding an origin before it exists would be a guess.
+- **2026-12-01:** the Docker image avoids it: nginx serves the feed on the app's own address, which `connect-src 'self'` allows ([access/DOCKER.md](access/DOCKER.md)). Any other deployment still has it.
 - **What would change it:** the vgc-meta feed getting a public URL (Cloudflare Pages — which by the owner's rule first needs vgc-meta made public if a GitHub Actions job is to publish it; see TODO "Waiting on the owner"). Then add that origin to both CSP files in the same PR that sets the production default feed URL.
 
 ## KI-3 · Never `rm -rf` an agent worktree whose `node_modules` may be a junction (gotcha, cost real time 2026-10-11)

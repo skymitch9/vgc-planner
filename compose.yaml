@@ -1,0 +1,65 @@
+# VGC Planner on a Docker host. How to build, run, check, update and roll back: docs/access/DOCKER.md
+name: vgc-planner
+
+services:
+  planner:
+    # The tag is the commit, kept in .env: an update never overwrites the image a rollback needs.
+    image: ${PLANNER_IMAGE:-vgc-planner}:${PLANNER_TAG:?set it in .env to the commit to run, see docs/access/DOCKER.md}
+    build:
+      context: .
+      args:
+        # A path on the app's own address; nginx hands it to vgc-meta-feed (deploy/nginx.conf).
+        VITE_TEAM_FEED_URL: /vgc-meta/feed.json
+        CONNECT_SRC_ORIGIN: ${PLANNER_CONNECT_SRC:-}
+        GIT_SHA: ${PLANNER_TAG}
+    # The image is built on the host (or loaded from a file), never pulled: "vgc-planner" is not ours on Docker Hub.
+    pull_policy: never
+    platform: linux/amd64
+    restart: unless-stopped
+    init: true
+    user: "101:101"
+    environment:
+      TZ: America/Phoenix
+    # Loopback only. The host's private HTTPS proxy publishes it; nothing listens on the LAN.
+    ports:
+      - "127.0.0.1:${PLANNER_PORT:-5173}:8080"
+    volumes:
+      # Pokémon and item icons (npm run sprites). Read-only; a missing folder is an error here, not an empty mount.
+      - type: bind
+        source: ${VGC_DATA:-/srv/vgc}/planner/sprites
+        target: /usr/share/nginx/html/sprites
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      vgc:
+        aliases: [vgc-planner]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    cpus: 0.5
+    mem_limit: 64m
+    memswap_limit: 64m
+    pids_limit: 32
+    stop_grace_period: 10s
+    healthcheck:
+      test: ["CMD", "planner-health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      start_interval: 1s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  # Made once, by hand, for this stack and VGC Meta's: docker network create vgc
+  vgc:
+    external: true
+    name: ${VGC_NETWORK:-vgc}
