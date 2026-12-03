@@ -1,6 +1,6 @@
 # Known issues — accepted defects, waivers, exceptions
 
-> Audience: future Claude sessions and the owner. Status: TRACKED. Last verified: 2026-10-11 ~17:50 Phoenix — re-checked per entry: KI-2 by reading `connect-src` in `public/_headers` and `deploy/security-headers.inc`; KI-3 by listing `.claude/worktrees/` and the running node processes (`Get-CimInstance Win32_Process`); KI-4 by grepping `src/` for a `'storage'` event listener (none). NOT checked today: KI-1 (the e2e smoke test was not run — no tests or builds in this pass).
+> Audience: future Claude sessions and the owner. Status: TRACKED. Last verified: KI-7 and KI-8 2026-12-03 (measured as each entry says; the rest not re-checked that day); otherwise 2026-10-11 ~17:50 Phoenix — re-checked per entry: KI-2 by reading `connect-src` in `public/_headers` and `deploy/security-headers.inc`; KI-3 by listing `.claude/worktrees/` and the running node processes (`Get-CimInstance Win32_Process`); KI-4 by grepping `src/` for a `'storage'` event listener (none). NOT checked today: KI-1 (the e2e smoke test was not run — no tests or builds in this pass).
 
 Each entry carries: Symptom · Status (ACCEPTED/WAIVED/BLOCKED/WATCHING) · Why tolerated · What would change it.
 
@@ -44,4 +44,18 @@ Each entry carries: Symptom · Status (ACCEPTED/WAIVED/BLOCKED/WATCHING) · Why 
 - **Status:** ACCEPTED.
 - **Why tolerated:** it is the proof that the meta speed list left the old view byte-for-byte unchanged; the failure is the data moving, not a bug.
 - **What would change it:** the first data refresh — then re-capture the hashes from main (the test's comment says how), or retire the check once the new view has shipped through one refresh.
+
+## KI-7 · Reg M-D shows Reg M-C usage stats, as a stand-in (since 2026-12-03, PR feat/reg-md)
+
+- **Symptom:** for an M-D team, Top builds, "Load top set", Common teammates, the Builder's "most used first" ordering and the Speed tiers meta list all come from `src/data/usage-mc.json` (Smogon, Reg M-C, 2026-09). The 26 Pokémon M-D added (Regidrago, Latias, Heatran, Dondozo…) have no usage entry, so they never appear in Top builds and their editor says "No usage data for this Pokémon".
+- **Status:** ACCEPTED. Labelled in the UI: a line under the M-D team's Team heading, and the Top builds / Speed tiers dialogs say the stats are M-C's, standing in.
+- **Why tolerated:** Smogon has no M-D usage stats yet (the regulation is new; the first monthly file is expected in January 2027). M-C usage is the closest real data; showing nothing would remove Top builds for M-D entirely.
+- **What would change it:** Smogon publishing a `gen9championsvgc2026regmd` month. Then teach `scripts/fetch-usage.mjs` a `--reg md` (it is M-C only today), write `src/data/usage-md.json`, add it to `USAGE` in `src/infra/dex-loader.ts` and drop `usageFrom` from Reg M-D in `src/domain/regulation.ts`. ⚠️ Regenerating `usage-mc.json` also moves KI-6.
+
+## KI-8 · Turn results can't include the 26 Pokémon Reg M-D added (since 2026-12-03)
+
+- **Symptom:** a gameplan whose team or opponent has Regidrago, Latias, Latios, Heatran, Dondozo, Tatsugiri (any form), Regieleki, Regigigas, the Regis, the Swords of Justice, Porygon-Z, Flygon, Zangoose, Seviper, Kecleon, Grumpig, Cryogonal, Grafaiai, Flamigo or Greninja-Bond shows the turn-result error "<Pokémon> isn't in the calculator's data". The same goes for their Megas (Latias-Mega, Latios-Mega, Heatran-Mega, Tatsugiri Megas). The SP optimizer refuses them the same way. The team screen is NOT affected: base stats, Stat Points and legality come from the Showdown data.
+- **Status:** BLOCKED on @smogon/calc. Measured 2026-12-03: 0.12.0 (the newest on npm) has none of those species in its Champions generation (gen 0); the planner's engine (`createEngine` + `newMonState`, run in Node against the real package) gives Regidrago no stats while Garchomp gets them, and `statsOf` (`simulation/state.ts`) throws that sentence. NOT checked: the message in a real gameplan in the browser. It also lacks the 12 items M-C banned (Choice Specs, Assault Vest…), which the calc reads by name, so their effect on damage was NOT checked.
+- **Why tolerated:** the damage formula is the calculator's. A Gen 9 fallback would use Gen 9 move and item data, not Champions', and give plausible-looking wrong numbers.
+- **What would change it:** an @smogon/calc release whose Champions data has them (`npm view @smogon/calc version` above 0.12.0, then check `Generations.get(0).species.get('regidrago')`). Bump the dependency; no app change should be needed.
 
