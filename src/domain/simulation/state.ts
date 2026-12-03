@@ -258,9 +258,19 @@ export function bestStat(mon: MonState): BoostKey {
  */
 const START_FORMS: Readonly<Record<string, string>> = { aegislash: 'Aegislash-Shield' };
 
-/** Mon that must have stats; throws a plain Error (shown as a calculator problem) otherwise. */
+/**
+ * A Pokémon the damage calculator has no data for (the 26 Pokémon Reg M-D added, in @smogon/calc 0.12.0: KNOWN_ISSUES
+ * KI-8). A turn that needs it has no result; the UI says "no calc data", not that something broke.
+ */
+export class NoCalcData extends Error {
+  override readonly name = 'NoCalcData';
+  readonly species: string;
+  constructor(species: string) { super(`${species} isn't in the calculator's data`); this.species = species; }
+}
+
+/** Mon that must have stats; throws {@link NoCalcData} otherwise. */
 export function statsOf(mon: MonState): StatTable {
-  if (!mon.stats) throw new Error(`${mon.species} isn't in the calculator's data`);
+  if (!mon.stats) throw new NoCalcData(mon.species);
   return mon.stats;
 }
 
@@ -409,7 +419,11 @@ export function entryOrder<T extends { side: Side; name: string }>(st: BattleSta
 }
 
 /** `entryTies`: speed ties between the leads' entry abilities (see {@link entryOrder}). */
-export interface InitialState { st: BattleState; entry: LogEntry[]; entryTies: SpeedTie[] }
+/**
+ * `noCalc`: an entry ability needed a Pokémon the calculator has no data for (Download against a Reg M-D newcomer,
+ * Hospitality on one...). `st` is then the battle before any entry ability, and no turn can be worked out from it.
+ */
+export interface InitialState { st: BattleState; entry: LogEntry[]; entryTies: SpeedTie[]; noCalc?: string }
 
 /**
  * One Pokémon as it enters the battle: base form, full HP, no boosts or status. Shared by {@link initState} and the
@@ -462,8 +476,13 @@ export function initState(engine: CalcEngine, plan: Pick<PlanTab, 'selection'>, 
   const entry: LogEntry[] = [];
   const leads = SIDES.flatMap((side) => st.active[side].filter((name) => st.mons[side][name]?.stats).map((name) => ({ side, name })));
   const { order, ties } = entryOrder(st, leads, tieOrder);
+  const before = structuredClone(st);
   const fx = new Effects(engine, st, entry);
-  order.forEach((l) => fx.enter(l.side, l.name));
+  try { order.forEach((l) => fx.enter(l.side, l.name)); }
+  catch (e) {
+    if (e instanceof NoCalcData) return { st: before, entry: [], entryTies: [], noCalc: e.species };
+    throw e;
+  }
   return { st, entry, entryTies: ties.map((t) => ({ ...t, start: true as const })) };
 }
 

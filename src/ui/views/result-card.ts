@@ -6,7 +6,7 @@ import { CHANCE_LABEL, STATUS_LABEL, STATUS_SHORT } from '../../domain/simulatio
 import type { BattleState } from '../../domain/simulation/state.ts';
 import type { FlowNode, Side } from '../../domain/types.ts';
 import type { SimView } from '../../state/sim-service.ts';
-import { ignoredItems, ignoredItemsBanner } from '../calc-gaps.ts';
+import { hitItemGaps, ignoredItems, ignoredItemsBanner, itemGapChip, itemGapsSummary, noCalcResult, noCalcSummary, turnItemGaps } from '../calc-gaps.ts';
 import { esc } from '../dom.ts';
 import { monIcon } from '../icons.ts';
 import { moveLabel } from '../move-type.ts';
@@ -20,6 +20,13 @@ export const ICON_CHEVRON = `<svg width="14" height="14" viewBox="0 0 16 16" fil
 const fmtPct = (n: number): string => String(Math.round(n * 100) / 100);
 /** How names are shown in a result: Pokémon by their current form, and messages with those names rewritten. */
 interface Names { mon(side: Side, key: string): string; text(message: string): string }
+
+/**
+ * Whether the damage calculator has an item (it silently ignores one it doesn't: KNOWN_ISSUES KI-8). Results mark the
+ * hits it affects. The default knows everything, so nothing is marked.
+ */
+export type CalcKnows = (item: string) => boolean;
+const knowsAll: CalcKnows = () => true;
 
 const namesFor = (st: BattleState | null | undefined, fallback: Partial<Record<Side, readonly string[]>> = {}): Names => {
   const forms = renamedForms(st, fallback);
@@ -40,7 +47,8 @@ const statusChip = (s: StatusId | null | undefined): string =>
 const inflictedText = (s: StatusId | undefined, cured: string | undefined): string =>
   s ? (cured ? `<s class="muted">${STATUS_SHORT[s]}</s> <span class="muted">cured by ${esc(cured)}</span>` : statusChip(s)) : '';
 
-function hitText(r: HitResult, n: Names): string {
+/** `gaps`: the marks for items the calculator ignored in this hit (shown after the damage). */
+function hitText(r: HitResult, n: Names, gaps = ''): string {
   if (r.protected) return '<span class="muted">protected</span>';
   if (r.substitute) return `<span class="muted">${r.substitute === 'broken' ? 'breaks the Substitute' : 'hits the Substitute'}</span>`;
   if (r.missed) return '<span class="chance">missed</span>';
@@ -58,7 +66,7 @@ function hitText(r: HitResult, n: Names): string {
   // HP the turn recorded (a replay): compared with what the calculator expected.
   const actual = r.actualPct !== undefined
     ? ` <span class="actual" title="HP afterwards as recorded; the calculator's estimate is the range before it">→ ${fmtPct(r.actualPct)}% left (actual)</span>` : '';
-  return `<span class="dmg">${range}</span>${power}${hits}${crit}${ko}${actual}${endured}${changes}${status}${chance}`;
+  return `<span class="dmg">${range}</span>${power}${hits}${crit}${ko}${gaps}${actual}${endured}${changes}${status}${chance}`;
 }
 
 /** "spd-1" → "−1 Sp. Def"; conditions and flinch by name. */
@@ -76,7 +84,7 @@ function statusTargetText(t: StatusTarget, n: Names): string {
   return inflictedText(t.status, t.cured);
 }
 
-function logRow(e: LogEntry, n: Names): string {
+function logRow(e: LogEntry, n: Names, known: CalcKnows = knowsAll): string {
   const icon = (side: Side, name: string): string => monIcon(n.mon(side, name), 'xs');
   const name = (side: Side, key: string): string => esc(n.mon(side, key));
   let body = '';
@@ -84,7 +92,10 @@ function logRow(e: LogEntry, n: Names): string {
     case 'hit':
       body = `<b>${moveLabel(e.move)}</b>`
         + (e.results.length
-          ? e.results.map((r) => `<div class="tgt">→ ${icon(r.side, r.mon)} ${name(r.side, r.mon)} ${hitText(r, n)}</div>`).join('')
+          ? e.results.map((r) => {
+            const gaps = hitItemGaps(r, e.move, e.category, known).map((g) => ` ${itemGapChip(g)}`).join('');
+            return `<div class="tgt">→ ${icon(r.side, r.mon)} ${name(r.side, r.mon)} ${hitText(r, n, gaps)}</div>`;
+          }).join('')
           : '<div class="tgt muted">no target left</div>')
         + (e.self?.some((c) => c.delta !== 0) ? `<div class="tgt">${name(e.side, e.mon)} ${statChips(e.self)}</div>` : '');
       break;
@@ -131,9 +142,9 @@ function hpRow(x: EndMon): string {
 
 /**
  * The "Turn result" half of a turn card. `start` is the state the turn begins from (for names in messages of an
- * unfinished turn); `picks` names everyone brought, for when no state is known.
+ * unfinished turn); `picks` names everyone brought, for when no state is known. `known`: see {@link CalcKnows}.
  */
-export function resultHTML(node: FlowNode, sim: SimView, start: BattleState | null, picks: Partial<Record<Side, readonly string[]>> = {}): string {
+export function resultHTML(node: FlowNode, sim: SimView, start: BattleState | null, picks: Partial<Record<Side, readonly string[]>> = {}, known: CalcKnows = knowsAll): string {
   let inner = '';
   if (!sim.enabled) return '';
   if (sim.status === 'loading') inner = '<div class="res-msg">Loading the calculator…</div>';
@@ -141,12 +152,15 @@ export function resultHTML(node: FlowNode, sim: SimView, start: BattleState | nu
   else {
     const r = sim.results.get(node.id);
     if (!r) inner = '';
-    else if (r.status === 'blocked') inner = `<div class="res-msg">${r.over ? 'The battle already ended earlier in this branch.' : 'Finish the previous turn to see this result.'}</div>`;
+    else if (r.status === 'blocked') {
+      inner = r.noCalc && !r.over ? noCalcResult(r.noCalc, true)
+        : `<div class="res-msg">${r.over ? 'The battle already ended earlier in this branch.' : 'Finish the previous turn to see this result.'}</div>`;
+    }
     else if (r.status === 'incomplete') {
       const n = namesFor(start, picks);
       inner = `<div class="res-msg">Complete every action to see the result:<ul>${r.missing.map((m) => `<li>${esc(n.text(m))}</li>`).join('')}</ul></div>`;
     }
-    else if (r.status === 'error') inner = `<div class="res-msg bad">${esc(r.message)}</div>`;
+    else if (r.status === 'error') inner = r.noCalc ? noCalcResult(r.noCalc) : `<div class="res-msg bad">${esc(r.message)}</div>`;
     else {
       const n = namesFor(r.state);
       const group = (side: 'me' | 'opp', label: string): string => {
@@ -155,8 +169,8 @@ export function resultHTML(node: FlowNode, sim: SimView, start: BattleState | nu
       };
       const ties = r.ties.length
         ? `<div class="tie-note">${r.ties.map((t) => `${esc(tieText(t, n))}`).join('<br>')}</div>` : '';
-      inner = (r.entry.length ? `<div class="res-sub">On entry</div><ol class="res-log">${r.entry.map((e) => logRow(e, n)).join('')}</ol>` : '')
-        + `<div class="res-sub">In order</div>${ties}<ol class="res-log">${r.log.map((e) => logRow(e, n)).join('')}</ol>`
+      inner = (r.entry.length ? `<div class="res-sub">On entry</div><ol class="res-log">${r.entry.map((e) => logRow(e, n, known)).join('')}</ol>` : '')
+        + `<div class="res-sub">In order</div>${ties}<ol class="res-log">${r.log.map((e) => logRow(e, n, known)).join('')}</ol>`
         + `<div class="res-sub">End of turn</div>${group('me', 'You')}${group('opp', 'Opponent')}`;
     }
   }
@@ -193,16 +207,20 @@ function miniHp(x: EndMon, order: number | undefined): string {
 
 /**
  * The compact result shown on every turn card: each side's Pokémon after the turn (HP bar or KO), or a one-line
- * reason when there is no result yet. The full log is in {@link resultHTML}, opened from the card.
+ * reason when there is no result yet. The full log is in {@link resultHTML}, opened from the card. Items the
+ * calculator ignored in the turn's hits are marked under it (`known`: see {@link CalcKnows}).
  */
-export function summaryHTML(node: FlowNode, sim: SimView, start: BattleState | null, picks: Partial<Record<Side, readonly string[]>> = {}): string {
+export function summaryHTML(node: FlowNode, sim: SimView, start: BattleState | null, picks: Partial<Record<Side, readonly string[]>> = {}, known: CalcKnows = knowsAll): string {
   if (!sim.enabled) return '';
   if (sim.status === 'loading') return '<div class="sum-msg">Loading the calculator…</div>';
   if (sim.status === 'error') return '<div class="sum-msg bad">Calculator unavailable. Reload the page to retry.</div>';
   const r = sim.results.get(node.id);
   if (!r) return '';
-  if (r.status === 'blocked') return `<div class="sum-msg">${r.over ? 'The battle already ended in this branch.' : 'Finish the previous turn first.'}</div>`;
-  if (r.status === 'error') return `<div class="sum-msg bad">${esc(r.message)}</div>`;
+  if (r.status === 'blocked') {
+    if (r.noCalc && !r.over) return noCalcSummary(r.noCalc, true);
+    return `<div class="sum-msg">${r.over ? 'The battle already ended in this branch.' : 'Finish the previous turn first.'}</div>`;
+  }
+  if (r.status === 'error') return r.noCalc ? noCalcSummary(r.noCalc) : `<div class="sum-msg bad">${esc(r.message)}</div>`;
   if (r.status === 'incomplete') {
     const n = namesFor(start, picks);
     const more = r.missing.length > 1 ? ` <span class="muted">+${r.missing.length - 1} more</span>` : '';
@@ -215,7 +233,7 @@ export function summaryHTML(node: FlowNode, sim: SimView, start: BattleState | n
   const n = namesFor(r.state);
   const tie = r.ties.length
     ? `<div class="sum-tie"><span class="tie-chip" title="${esc(`${r.ties.map((t) => tieText(t, n)).join('\n')}\nPick who moves first in the turn editor.`)}">Speed tie</span></div>` : '';
-  return `<div class="sum-hp"><div class="me">${side('me')}</div><div class="opp">${side('opp')}</div></div>${tie}`;
+  return `<div class="sum-hp"><div class="me">${side('me')}</div><div class="opp">${side('opp')}</div></div>${tie}${itemGapsSummary(turnItemGaps(r, known))}`;
 }
 
 /** Whether a turn card has a full log (or list of missing things) to open. */
