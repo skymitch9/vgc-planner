@@ -1,12 +1,12 @@
-import type { Dex, DexSpecies } from '../../domain/dex.ts';
+import type { Dex } from '../../domain/dex.ts';
 import { emptySet, setFromUsage, setProblems, spOf, spreadLine, teamProblems, toID, writeTeam } from '../../domain/dex.ts';
 import { search } from '../../domain/calc-dex.ts';
-import { cleanSelections, clearEstimated, countPlanTurns, setEstimated, oppMons, teamMons } from '../../domain/model.ts';
+import { cleanSelections, clearEstimated, countPlanTurns, setEstimated, setRegulation, oppMons, teamMons, teamRegulation } from '../../domain/model.ts';
 import { applyRenames, describeUses, planImpact } from '../../domain/plan-refs.ts';
 import type { PlanImpact } from '../../domain/plan-refs.ts';
-import { REGULATION } from '../../domain/regulation.ts';
+import { REGULATION, REGULATIONS, REGULATION_IDS, regulationOfPaste, regulationOfSets } from '../../domain/regulation.ts';
 import { parseShowdown, teamWarnings } from '../../domain/showdown.ts';
-import { STAT_KEYS, STAT_LABEL, calcStats, spreadText, statPoints } from '../../domain/stats.ts';
+import { STAT_KEYS, STAT_LABEL, spreadText, statPoints } from '../../domain/stats.ts';
 import { teamIssues } from '../../domain/team-check.ts';
 import type { MonIssue } from '../../domain/team-check.ts';
 import { addMon, blankMon, duplicateMon, editMon, moveMon, removeMon } from '../../domain/team-edit.ts';
@@ -16,6 +16,7 @@ import { simService, store } from '../../state/instance.ts';
 import { requestRender } from '../bus.ts';
 import { bindCombobox } from '../combobox.ts';
 import { moveLabel } from '../move-type.ts';
+import { notAllowedHTML, statTable } from './builder-stats.ts';
 import { MOVE_HEADER, itemOptions, monLabel, moveOptions, pct, speciesOptions, typeChip } from '../builder-html.ts';
 import { applyDynamicStyles, esc, must, qs } from '../dom.ts';
 import { extLinksHTML } from '../ext-links.ts';
@@ -257,32 +258,16 @@ function natureOptions(dex: Dex, current: string): string {
     .map((n) => `<option value="${esc(n.name)}"${toID(n.name) === toID(current) ? ' selected' : ''}>${esc(label(n))}</option>`).join('');
 }
 
-function statTable(set: PokemonSet, species: DexSpecies, dex: Dex): string {
-  // Pastes with real EVs are shown as the Stat Points they convert to.
-  const sp = statPoints(set)?.sp ?? spOf(set);
-  const nature = dex.nature(set.nature)?.name ?? '';
-  const stats = calcStats(species.baseStats, sp, nature);
-  const mega = dex.megaFor(species, set.item);
-  const megaStats = mega ? calcStats(mega.baseStats, sp, nature) : null;
-  const total = STAT_KEYS.reduce((a, k) => a + sp[k], 0);
-  const { maxSpPerStat, maxSpTotal } = dex.data.rules;
-  const n = dex.nature(nature);
-  const mark = (k: StatKey): string => (n?.plus === k && n.minus !== k ? ' up' : n?.minus === k && n.plus !== k ? ' down' : '');
-  const maxBase = 200;
-  return `<table class="stat-table"><thead><tr><th></th><th>Base</th><th></th><th>SP</th><th>${mega ? 'Base form' : 'Stat'}</th>${megaStats ? `<th>Mega</th>` : ''}</tr></thead><tbody>
-    ${STAT_KEYS.map((k) => `<tr><th class="${mark(k)}">${STAT_LABEL[k]}</th><td class="num">${species.baseStats[k]}</td>
-      <td class="bar-cell"><span class="bar" data-w="${Math.min(100, Math.round((species.baseStats[k] / maxBase) * 100))}"></span></td>
-      <td><input class="sp-in" type="number" min="0" max="${maxSpPerStat}" step="1" inputmode="numeric" data-stat="${k}" value="${sp[k]}" aria-label="${STAT_LABEL[k]} Stat Points"></td>
-      <td class="num strong${mark(k)}">${stats[k]}</td>${megaStats ? `<td class="num${mark(k)}">${megaStats[k]}</td>` : ''}</tr>`).join('')}
-    </tbody><tfoot><tr><td colspan="${megaStats ? 6 : 5}" class="${total > maxSpTotal ? 'err-text' : 'muted'}">${total} / ${maxSpTotal} Stat Points used${total < maxSpTotal ? ` · ${maxSpTotal - total} left` : ''}</td></tr></tfoot></table>`;
-}
+/** Every regulation's data loaded so far, for showing a Pokémon the team's regulation doesn't know. */
+const loadedDexes = (): Dex[] => REGULATION_IDS.map((id) => currentDex(id)).filter((d): d is Dex => !!d);
 
 function editorHTML(set: PokemonSet, dex: Dex): string {
   const species = dex.species(set.species);
+  if (!species && set.species) return notAllowedHTML(set, dex, loadedDexes());
   if (!species) {
     return `<div class="editor"><div class="ed-field"><label class="lbl" for="ed-species">Pokémon</label>
       <input id="ed-species" class="input" value="" placeholder="Search legal Pokémon…" autocomplete="off"></div>
-      ${set.species ? `<p class="warn">${esc(set.species)} isn't allowed in ${esc(REGULATION.label)}. Pick a replacement.</p>` : '<p class="hint">Search by name or type. Pokémon used in Reg M-C come first, most used at the top.</p>'}</div>`;
+      <p class="hint">Search by name or type. Pokémon used in ${esc(dex.usageLabel || dex.label)} come first, most used at the top.</p></div>`;
   }
   const mega = dex.megaFor(species, set.item);
   const usage = dex.usageFor(species);
@@ -437,9 +422,14 @@ export function renderTeamView(main: HTMLElement, team: Team): void {
   // Redrawing the same team (an edit, opening the editor) keeps the page where it was scrolled.
   const scrollTop = view.teamId === team.id ? (main.querySelector('.page')?.scrollTop ?? 0) : 0;
   if (view.teamId !== team.id) Object.assign(view, { teamId: team.id, editing: null, pasteOpen: false, savedAt: 0, undo: [], slot: 0 });
-  const dex = currentDex();
-  if (!dex) loadDex().then(() => requestRender()).catch(() => toast('Could not load the Pokémon data; the team builder is unavailable.', true));
+  const reg = teamRegulation(team);
+  const dex = currentDex(reg.id);
+  if (!dex) loadDex(reg.id).then(() => requestRender()).catch(() => toast(`Could not load the ${reg.label} data; the team builder is unavailable.`, true));
   const mons = teamMons(team);
+  // A Pokémon this regulation doesn't allow is still drawn with whichever regulation knows it: load the others too.
+  if (dex && mons.some((m) => m.species && !dex.species(m.species))) {
+    for (const id of REGULATION_IDS) if (!currentDex(id)) loadDex(id).then(() => requestRender()).catch(() => { /* the spread is shown as pasted */ });
+  }
   view.estimated = new Set(team.estimatedSpreads ?? []);
   // The Builder needs the legality data; an empty team starts in Cards, where "Add your first Pokémon" is.
   const mode: Mode = dex && mons.length ? view.mode : 'cards';
@@ -471,6 +461,7 @@ export function renderTeamView(main: HTMLElement, team: Team): void {
         <button class="btn sm ghost" id="undo-team"${view.undo.length ? '' : ' disabled'} title="Undo the last change (Ctrl+Z)">Undo</button>
         <button class="btn sm" id="toggle-paste" aria-expanded="${pasteOpen}" aria-controls="paste-box">${pasteOpen ? 'Hide paste' : mons.length ? 'Edit as text' : '<span class="d-only">Paste a team instead</span><span class="m-only">Paste instead</span>'}</button></div>
       ${tooMany}
+      ${dex?.usageStandIn ? `<p class="hint usage-standin">Usage figures here (Top builds, top sets, teammates, the meta speed list) are ${esc(dex.usageLabel)}'s, standing in: ${esc(dex.label)} has no Smogon usage stats yet (the first month is expected in January 2027).</p>` : ''}
       ${mode === 'builder' && dex ? builderHTML(mons, dex) : `
       ${ruleProblems.length ? `<div class="problems">${ruleProblems.map((w) => `<div>${esc(w)}</div>`).join('')}</div>` : ''}
       <div class="mon-grid">${mons.map((m, i) => monCard(m, i, mons.length, i === editing, issues[i] ?? [])).join('')}${mons.length < size ? addSlot(mons.length) + empties : ''}</div>
@@ -507,6 +498,21 @@ export function renderTeamView(main: HTMLElement, team: Team): void {
     renderNav();
   });
 
+  const regButton = document.getElementById('team-reg');
+  regButton?.addEventListener('click', () => {
+    const inferred = regulationOfPaste(team.paste) ?? regulationOfSets(mons);
+    const pick = (id: (typeof REGULATION_IDS)[number] | null): void => {
+      setRegulation(team, id);
+      store.persist();
+      requestRender();
+      toast(`${team.name || 'This team'} now uses ${teamRegulation(team).label}${id ? '' : ' (automatic)'}.`);
+    };
+    openMenu(regButton, [
+      ...REGULATION_IDS.map((id) => ({ label: `${REGULATIONS[id].label}${team.regulation === id ? ' ✓' : ''}`, run: () => pick(id) })),
+      '-' as const,
+      { label: `Automatic: ${REGULATIONS[inferred].label}, from ${regulationOfPaste(team.paste) ? "the paste's format" : 'the Pokémon on it'}${team.regulation ? '' : ' ✓'}`, run: () => pick(null) },
+    ]);
+  });
   main.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => {
     view.mode = b.dataset.mode === 'cards' ? 'cards' : 'builder';
     requestRender();

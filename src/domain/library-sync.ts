@@ -27,7 +27,8 @@ export interface ReconcileResult {
   unsaved: boolean;
 }
 
-const teamJson = (team: Team): string => JSON.stringify([team.name, team.paste, team.estimatedSpreads ?? []]);
+// The regulation is appended only when set, so a team without one compares exactly as before the field existed.
+const teamJson = (team: Team): string => JSON.stringify([team.name, team.paste, team.estimatedSpreads ?? [], ...(team.regulation ? [team.regulation] : [])]);
 const planJson = (plan: Plan, teamId: string): string => JSON.stringify([teamId, plan.name, plan.opponent, plan.tabs]);
 const orderJson = (ids: readonly string[]): string => JSON.stringify(ids);
 
@@ -109,6 +110,7 @@ export function reconcileLibrary(base: LibraryBase, local: Library, stored: Libr
       l.name = kept.name;
       l.paste = kept.paste;
       if (kept.estimatedSpreads) l.estimatedSpreads = [...kept.estimatedSpreads]; else delete l.estimatedSpreads;
+      if (kept.regulation) l.regulation = kept.regulation; else delete l.regulation;
     }
     teams.set(id, l ?? kept);
   }

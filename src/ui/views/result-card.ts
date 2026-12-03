@@ -6,6 +6,7 @@ import { CHANCE_LABEL, STATUS_LABEL, STATUS_SHORT } from '../../domain/simulatio
 import type { BattleState } from '../../domain/simulation/state.ts';
 import type { FlowNode, Side } from '../../domain/types.ts';
 import type { SimView } from '../../state/sim-service.ts';
+import { ignoredItems, ignoredItemsBanner } from '../calc-gaps.ts';
 import { esc } from '../dom.ts';
 import { monIcon } from '../icons.ts';
 import { moveLabel } from '../move-type.ts';
@@ -251,4 +252,10 @@ export function noticeHTML(sim: SimView): string {
   if (sim.status === 'error') return `<div class="notice">Turn results aren't available: ${esc(sim.message)}. Reload the page to retry.</div>`;
   if (!sim.native) return '<div class="notice">This calculator build has no Champions mode, so damage uses Gen 9 rules with Champions stats. Results may differ slightly.</div>';
   return '';
+}
+
+/** The KI-8 banner for a gameplan: items held on either side that the calculator ignores (see calc-gaps.ts). */
+export function ignoredItemsHTML(sim: SimView, sets: readonly { item: string }[], known: (item: string) => boolean): string {
+  if (!sim.enabled || sim.status !== 'ready') return '';
+  return ignoredItemsBanner(ignoredItems(sets, known));
 }

@@ -7,7 +7,7 @@ import { RepositoryError } from './repository.ts';
 interface Synced { version: number; json: string }
 
 const teamBody = (team: Team, position: number): string =>
-  JSON.stringify({ position, name: team.name, paste: team.paste, ...(team.estimatedSpreads?.length ? { estimatedSpreads: team.estimatedSpreads } : {}) });
+  JSON.stringify({ position, name: team.name, paste: team.paste, ...(team.estimatedSpreads?.length ? { estimatedSpreads: team.estimatedSpreads } : {}), ...(team.regulation ? { regulation: team.regulation } : {}) });
 const planBody = (plan: Plan, teamId: string, position: number): string =>
   JSON.stringify({ position, teamId, name: plan.name, opponent: plan.opponent, tabs: plan.tabs });
 

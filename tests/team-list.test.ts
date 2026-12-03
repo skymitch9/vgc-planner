@@ -13,11 +13,11 @@ import { REGULATION } from '../src/domain/regulation.ts';
 import { parseShowdown } from '../src/domain/showdown.ts';
 import type { PlayerDetails } from '../src/domain/team-list.ts';
 import { battleTeamFor, emptyDetails, emptyDetailsFile, readDetailsFile, teamListMons } from '../src/domain/team-list.ts';
-import type { Library } from '../src/domain/types.ts';
+import type { Library, Team } from '../src/domain/types.ts';
 import { PlayerDetailsStore } from '../src/infra/player-details.ts';
 import { esc } from '../src/ui/dom.ts';
 import { teamListPagesHTML } from '../src/ui/team-list-pages.ts';
-import { teamListButton, teamTopbarHTML } from '../src/ui/views/team-topbar.ts';
+import { regulationChip, teamListButton, teamTopbarHTML } from '../src/ui/views/team-topbar.ts';
 
 const PASTE = `Charizard-Mega-Y @ Charizardite Y
 Ability: Solar Power
@@ -218,9 +218,12 @@ test('saved player details never appear in an export, the stored library or the 
 
 // ---- Off by default: the team page's top bar is today's plus the one button ----
 
-/** The team page's top bar exactly as it was rendered before this feature (main 4b886b1, src/ui/views/team-view.ts). */
-const topbarBefore = (team: { id: string; name: string }, nav: string, ext: string): string => `<div class="topbar">${nav}<input class="title-input" id="team-name" value="${esc(team.name)}" aria-label="Team name">
-    <span class="chip">${esc(REGULATION.label)}</span><span class="spacer"></span>
+/**
+ * The team page's top bar exactly as it was rendered before this feature (main 4b886b1, src/ui/views/team-view.ts),
+ * except the regulation badge: since Reg M-D (2026-12-03) it is the team's own, a button ({@link regulationChip}).
+ */
+const topbarBefore = (team: Team, nav: string, ext: string): string => `<div class="topbar">${nav}<input class="title-input" id="team-name" value="${esc(team.name)}" aria-label="Team name">
+    ${regulationChip(team)}<span class="spacer"></span>
     <button class="btn" data-act="duplicate-team" data-team="${esc(team.id)}">Duplicate</button>
     <button class="btn" data-act="export-team" data-team="${esc(team.id)}">Export team</button>
     <button class="btn" data-act="copy-showdown" data-team="${esc(team.id)}" title="Copy this team as Showdown paste text, ready for Showdown's teambuilder">Copy Showdown paste</button>

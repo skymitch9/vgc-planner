@@ -42,8 +42,8 @@ export function openTopBuilds(dex: Dex, team: readonly PokemonSet[], selectedSlo
   const overlay = document.createElement('div');
   overlay.className = 'overlay';
   overlay.innerHTML = `<div class="modal wide" role="dialog" aria-modal="true" aria-label="Top builds">
-    <div class="modal-head"><h2>Top builds · ${esc(REGULATION.label)}</h2>
-      <p>Smogon usage for ${esc(usage.month)}, ${usage.cutoff}+ rated games (${(usage.battles / 1e6).toFixed(2)}M battles). Click a Pokémon for its full breakdown.</p>
+    <div class="modal-head"><h2>Top builds · ${esc(dex.label)}</h2>
+      <p>${dex.usageStandIn ? `<b>${esc(dex.label)} has no usage stats yet (the first month is expected in January 2027): these are ${esc(dex.usageLabel)}'s, standing in, so ${esc(dex.label)}'s new Pokémon are missing from them.</b> ` : ''}Smogon usage for ${esc(usage.month)}${dex.usageStandIn ? ` (${esc(dex.usageLabel)})` : ''}, ${usage.cutoff}+ rated games (${(usage.battles / 1e6).toFixed(2)}M battles). Click a Pokémon for its full breakdown.</p>
       <input class="input mt-s" id="tb-search" placeholder="Filter by Pokémon, move, item or type…" autocomplete="off"></div>
     <div class="modal-body tb-list" id="tb-list"></div>
     <div class="modal-foot"><span class="hint tb-foot">${full ? `Your team is full: builds replace slot ${selectedSlot + 1}${selected ? ` (${esc(selected.species)})` : ''}.` : `Builds are added as slot ${team.length + 1}.`}</span><button class="btn" id="tb-close">Close</button></div></div>`;

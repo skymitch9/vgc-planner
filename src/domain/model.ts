@@ -1,4 +1,6 @@
 import { newId } from './ids.ts';
+import { REGULATIONS, regulationOfPaste, regulationOfSets } from './regulation.ts';
+import type { Regulation, RegulationId } from './regulation.ts';
 import { parseShowdown } from './showdown.ts';
 import type { FlowNode, Library, Plan, PlanTab, PokemonSet, Sheet, Side, SideSelection, Team, TurnAction } from './types.ts';
 import { SIDES, SLOT_KINDS } from './types.ts';
@@ -8,6 +10,20 @@ export const emptySelection = (): Record<Side, SideSelection> => ({ me: emptySid
 
 export function newTeam(name = '', paste = ''): Team {
   return { id: newId(), name: name || 'My team', paste, plans: [] };
+}
+
+/**
+ * A team's regulation: the one it carries, else the one its paste names in a format header or `Format:` line, else
+ * the one its Pokémon and items point to (M-D when anything is M-D only, otherwise M-C). Never stored by reading.
+ */
+export const teamRegulationId = (team: Pick<Team, 'regulation' | 'paste'>): RegulationId =>
+  team.regulation ?? regulationOfPaste(team.paste) ?? regulationOfSets(parseShowdown(team.paste));
+export const teamRegulation = (team: Pick<Team, 'regulation' | 'paste'>): Regulation => REGULATIONS[teamRegulationId(team)];
+
+/** Sets (or, with null, clears) the regulation a team is built for. Cleared, it is inferred from the paste again. */
+export function setRegulation(team: Team, id: RegulationId | null): void {
+  if (id) team.regulation = id;
+  else delete team.regulation;
 }
 
 /**
@@ -131,6 +147,7 @@ export function cloneTeam(team: Team, options: { name: string; withPlans: boolea
     plans: options.withPlans ? team.plans.map((p) => ({ ...clonePlan(p), name: p.name })) : [],
   };
   if (team.estimatedSpreads?.length) copy.estimatedSpreads = [...team.estimatedSpreads];
+  if (team.regulation) copy.regulation = team.regulation;
   return copy;
 }
 

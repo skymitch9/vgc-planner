@@ -5,8 +5,8 @@
  * Both come from untrusted places (disk, user uploads, later a server), so every field is validated.
  */
 import { newId } from './ids.ts';
-import { emptySelection, newNode, newTab } from './model.ts';
-import { REGULATION } from './regulation.ts';
+import { emptySelection, newNode, newTab, teamRegulationId } from './model.ts';
+import { REGULATION, REGULATION_IDS, isRegulationId } from './regulation.ts';
 import { parseShowdown } from './showdown.ts';
 import type { ActionKind, ActionOutcome, ChanceEffect, FlowNode, Library, Plan, PlanTab, Side, SideSelection, TargetOutcome, Team, TurnAction, LineColor, PlanLine } from './types.ts';
 import { SIDES, SLOT_KINDS, LINE_COLORS } from './types.ts';
@@ -237,17 +237,21 @@ function readTeam(raw: unknown, path: string, keepIds: boolean, planKey: 'plans'
   };
   const estimated = readEstimated(o.estimatedSpreads, `${path}.estimatedSpreads`);
   if (estimated.length) team.estimatedSpreads = estimated;
+  // Optional and additive: older data has none, and a value this build doesn't know is dropped (the team is then
+  // inferred from its paste) rather than refusing the whole library.
+  if (isRegulationId(o.regulation)) team.regulation = o.regulation;
   return team;
 }
 
 /* ------------------------ single records (account API) ------------------------ */
 
 /** A team's own fields (its gameplans are stored separately), validated. */
-export function readTeamFields(raw: unknown): Pick<Team, 'name' | 'paste' | 'estimatedSpreads'> {
+export function readTeamFields(raw: unknown): Pick<Team, 'name' | 'paste' | 'estimatedSpreads' | 'regulation'> {
   const o = asObj(raw, 'team');
-  const fields: Pick<Team, 'name' | 'paste' | 'estimatedSpreads'> = { name: asStr(o.name, 'team.name', LIMITS.nameLength) || 'Imported team', paste: asStr(o.paste, 'team.paste') };
+  const fields: Pick<Team, 'name' | 'paste' | 'estimatedSpreads' | 'regulation'> = { name: asStr(o.name, 'team.name', LIMITS.nameLength) || 'Imported team', paste: asStr(o.paste, 'team.paste') };
   const estimated = readEstimated(o.estimatedSpreads, 'team.estimatedSpreads');
   if (estimated.length) fields.estimatedSpreads = estimated;
+  if (isRegulationId(o.regulation)) fields.regulation = o.regulation;
   return fields;
 }
 
@@ -307,6 +311,8 @@ export interface ExportedTeam {
   paste: string;
   /** Species whose spread was estimated from usage (see {@link Team.estimatedSpreads}); absent when none. */
   estimatedSpreads?: string[];
+  /** The team's own regulation (see {@link Team.regulation}); absent when it was never set. */
+  regulation?: string;
   /** Read-only summary for people and other tools; ignored on import (the paste is the source of truth). */
   pokemon: { species: string; item: string; ability: string; moves: string[] }[];
   plans: ExportedPlan[];
@@ -332,6 +338,7 @@ function exportTeam(team: Team, onlyPlanId?: string): ExportedTeam {
     name: team.name,
     paste: team.paste,
     ...(team.estimatedSpreads?.length ? { estimatedSpreads: [...team.estimatedSpreads] } : {}),
+    ...(team.regulation ? { regulation: team.regulation } : {}),
     pokemon: parseShowdown(team.paste).map((m) => ({ species: m.species, item: m.item, ability: m.ability, moves: m.moves })),
     plans: team.plans
       .filter((p) => !onlyPlanId || p.id === onlyPlanId)
@@ -350,7 +357,11 @@ export function buildExport(library: Library, scope: ExportScope, now: Date = ne
     if (!team) throw new DataError('That team no longer exists.');
     teams = [exportTeam(team, scope.type === 'plan' ? scope.planId : undefined)];
   }
-  return { format: EXPORT_FORMAT, version: EXPORT_VERSION, regulation: REGULATION.id, exportedAt: now.toISOString(), teams };
+  // The file's regulation: the one all its teams are for, or "mixed" (each team then says its own, when it was set).
+  const source = scope.type === 'all' ? library.teams : library.teams.filter((t) => t.id === scope.teamId);
+  const regs = new Set(source.map((t) => teamRegulationId(t)));
+  const regulation = regs.size === 1 ? [...regs][0]! : regs.size ? 'mixed' : REGULATION.id;
+  return { format: EXPORT_FORMAT, version: EXPORT_VERSION, regulation, exportedAt: now.toISOString(), teams };
 }
 
 export interface ParsedExport {
@@ -366,8 +377,10 @@ export function readExport(raw: unknown): ParsedExport {
   if (typeof o.version === 'number' && o.version > EXPORT_VERSION) throw new DataError('This file was made by a newer version of the app.');
   if (!Array.isArray(o.teams)) throw new DataError('Missing "teams" list.');
   const teams = asArr(o.teams, 'teams', LIMITS.teams).map((t, i) => readTeam(t, `teams[${i}]`, false, 'plans', 'flow'));
-  const regulationWarning = typeof o.regulation === 'string' && o.regulation && o.regulation !== REGULATION.id
-    ? `file is for regulation ${o.regulation}, this tool supports ${REGULATION.id}`
+  // Files from before per-team regulations say only the file's ("MC"): a team that says nothing takes it, if known.
+  if (isRegulationId(o.regulation) && o.regulation !== REGULATION.id) for (const t of teams) t.regulation ??= o.regulation;
+  const regulationWarning = typeof o.regulation === 'string' && o.regulation && o.regulation !== 'mixed' && !isRegulationId(o.regulation)
+    ? `file is for regulation ${o.regulation}, this tool supports ${REGULATION_IDS.join(' and ')}`
     : null;
   return { teams, regulationWarning };
 }

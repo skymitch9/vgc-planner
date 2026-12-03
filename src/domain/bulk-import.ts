@@ -7,7 +7,8 @@
 import { EXPORT_FORMAT, LIMITS } from './codec.ts';
 import { writeTeam } from './dex.ts';
 import { parsePasteLink, type PasteSite } from './paste-links.ts';
-import { REGULATION } from './regulation.ts';
+import { REGULATION, regulationIn } from './regulation.ts';
+import type { RegulationId } from './regulation.ts';
 import { parseShowdown } from './showdown.ts';
 import type { PokemonSet } from './types.ts';
 
@@ -16,6 +17,8 @@ export interface BulkPaste {
   kind: 'paste';
   /** The team's name, when a teambuilder header gave one. */
   name?: string;
+  /** The regulation its teambuilder header's format tag names (`[gen9championsvgc2026regmd]`), when one does. */
+  regulation?: RegulationId;
   paste: string;
   /** The leftover of a run of Pokémon that was cut into teams of six (1 to 5 Pokémon). */
   partial?: true;
@@ -35,6 +38,9 @@ const HEADER = /^===\s*(?:\[[^\]]*\]\s*)?(.*?)\s*===$/;
 /** A web address alone on its line (so not a Pokémon's head line, which never looks like one). */
 const ADDRESS = /^(?:https?:\/\/|www\.)\S+$|^(?:pokepast\.es|vrpastes\.com)(?:\/\S*)?$/i;
 
+/** The regulation in a teambuilder header's format tag, if it names one this tool supports. */
+const headerRegulation = (line: string): RegulationId | null => regulationIn(/^===\s*\[([^\]]*)\]/.exec(line)?.[1] ?? '');
+
 /** The team name in a teambuilder header (no format tag, no folder), or null when the line isn't one. */
 function headerName(line: string): string | null {
   const m = line.match(HEADER);
@@ -44,7 +50,7 @@ function headerName(line: string): string | null {
 }
 
 /** One run of text with no links, headers or separators in it: one team, or several when it holds more than six Pokémon. */
-function chunkItems(lines: readonly string[], name: string | undefined): BulkPaste[] {
+function chunkItems(lines: readonly string[], name: string | undefined, regulation: RegulationId | null = null): BulkPaste[] {
   const mons = lines.join('\n').split(/\n\s*\n/).map((b) => b.trim()).filter((b) => parseShowdown(b).length > 0);
   const size = REGULATION.teamSize;
   const out: BulkPaste[] = [];
@@ -52,6 +58,7 @@ function chunkItems(lines: readonly string[], name: string | undefined): BulkPas
     const group = mons.slice(i, i + size);
     const item: BulkPaste = { kind: 'paste', paste: `${group.join('\n\n')}\n` };
     if (name) item.name = name;
+    if (regulation) item.regulation = regulation;
     if (mons.length > size && group.length < size) item.partial = true;
     out.push(item);
   }
@@ -69,10 +76,12 @@ export function splitBulk(text: string | null | undefined): BulkItem[] {
   const items: BulkItem[] = [];
   let lines: string[] = [];
   let name: string | undefined;
+  let regulation: RegulationId | null = null;
   const flush = (): void => {
-    items.push(...chunkItems(lines, name));
+    items.push(...chunkItems(lines, name, regulation));
     lines = [];
     name = undefined;
+    regulation = null;
   };
   for (const raw of String(text ?? '').replace(/\r\n?/g, '\n').split('\n')) {
     const line = raw.trim();
@@ -92,6 +101,7 @@ export function splitBulk(text: string | null | undefined): BulkItem[] {
     if (header !== null) {
       flush();
       name = header || undefined;
+      regulation = headerRegulation(line);
       continue;
     }
     lines.push(raw.trimEnd());

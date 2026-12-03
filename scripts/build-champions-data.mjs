@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 /**
- * Builds src/data/champions-mc.json: what is legal in [Gen 9 Champions] VGC 2026 Reg M-C, decided by Pokémon
- * Showdown's own TeamValidator (species, abilities, items, and every move each species can legally learn).
+ * Builds src/data/champions-<reg>.json: what is legal in one [Gen 9 Champions] VGC 2026 regulation, decided by
+ * Pokémon Showdown's own TeamValidator (species, abilities, items, and every move each species can legally learn).
  *
  * Usage:
- *   node scripts/build-champions-data.mjs [path/to/pokemon-showdown]
+ *   node scripts/build-champions-data.mjs [path/to/pokemon-showdown] [--reg mc|md] [--out file.json]
  *
- * Without a path, a shallow clone of smogon/pokemon-showdown is made in a temp folder and built there.
- * Re-run when Showdown updates Champions data or a new regulation arrives (change FORMAT below).
+ * `--reg` picks the regulation (default mc: Reg M-C, `src/data/champions-mc.json`; md: Reg M-D,
+ * `src/data/champions-md.json`). Without a path, a shallow clone of smogon/pokemon-showdown is made in a temp folder
+ * and built there; a path may be a source checkout or an installed copy, as long as its `dist/` is built.
+ * Re-run when Showdown updates Champions data; a new regulation is one more `--reg` value (and a REGULATIONS entry
+ * in src/domain/regulation.ts).
  */
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -16,12 +19,22 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const FORMAT = 'gen9championsvgc2026regmc';
+const args = process.argv.slice(2);
+const flag = (name) => {
+  const i = args.indexOf(name);
+  if (i < 0) return undefined;
+  const value = args[i + 1];
+  args.splice(i, 2);
+  return value;
+};
+const REG = (flag('--reg') ?? 'mc').toLowerCase();
+if (!/^m[a-z]$/.test(REG)) throw new Error(`--reg must look like mc or md, not ${REG}`);
+const FORMAT = `gen9championsvgc2026reg${REG}`;
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = path.join(root, 'src/data/champions-mc.json');
+const OUT = path.resolve(flag('--out') ?? path.join(root, `src/data/champions-${REG}.json`));
 
 function showdownDir() {
-  const given = process.argv[2];
+  const given = args[0];
   if (given) return path.resolve(given);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ps-'));
   console.log(`Cloning pokemon-showdown into ${dir}...`);

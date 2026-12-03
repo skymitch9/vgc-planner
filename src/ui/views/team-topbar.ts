@@ -2,9 +2,20 @@
  * The team page's top bar. Pure (no DOM, no store) so a test can prove its markup: the phone menu button and the
  * link buttons are passed in.
  */
-import { REGULATION } from '../../domain/regulation.ts';
+import { teamRegulation } from '../../domain/model.ts';
+import { regulationOfPaste } from '../../domain/regulation.ts';
 import type { Team } from '../../domain/types.ts';
 import { esc } from '../dom.ts';
+
+/**
+ * The team's regulation badge. It is a button: the team view opens a menu on it to switch the team's regulation.
+ * The title says whether the regulation was set, read from the paste, or worked out from the Pokémon.
+ */
+export function regulationChip(team: Team): string {
+  const reg = teamRegulation(team);
+  const how = team.regulation ? 'set for this team' : regulationOfPaste(team.paste) ? "from the paste's format" : 'worked out from the Pokémon on it';
+  return `<button type="button" class="chip reg-chip" id="team-reg" aria-haspopup="menu" title="${esc(`${reg.label}: ${how}. Click to change the team's regulation.`)}">${esc(reg.label)} ▾</button>`;
+}
 
 /** The "Official team list" button; the only addition to the bar since the feature was built. */
 export const teamListButton = (team: Team): string =>
@@ -12,7 +23,7 @@ export const teamListButton = (team: Team): string =>
 
 export function teamTopbarHTML(team: Team, navButton: string, extLinks: string): string {
   return `<div class="topbar">${navButton}<input class="title-input" id="team-name" value="${esc(team.name)}" aria-label="Team name">
-    <span class="chip">${esc(REGULATION.label)}</span><span class="spacer"></span>
+    ${regulationChip(team)}<span class="spacer"></span>
     <button class="btn" data-act="duplicate-team" data-team="${esc(team.id)}">Duplicate</button>
     <button class="btn" data-act="export-team" data-team="${esc(team.id)}">Export team</button>
     ${teamListButton(team)}
