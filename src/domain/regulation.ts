@@ -40,15 +40,21 @@ export const REGULATION = REGULATIONS[DEFAULT_REGULATION];
 
 export const isRegulationId = (v: unknown): v is RegulationId => typeof v === 'string' && (REGULATION_IDS as readonly string[]).includes(v);
 
+/** Only a Showdown format id ("gen9championsvgc2026regmd"): the one token prose never contains by accident. */
+export function regulationFormatId(text: string | null | undefined): RegulationId | null {
+  const reg = /gen9champions\w*?reg(m[a-z])/i.exec(String(text ?? ''))?.[1]?.toUpperCase();
+  return isRegulationId(reg) ? reg : null;
+}
+
 /**
- * The regulation named in a piece of text: a Showdown format id ("gen9championsvgc2026regmd"), a format name
- * ("[Gen 9 Champions] VGC 2026 Reg M-D"), or "Reg M-D" / "Regulation M-D" / "M-D". Null when none is named or the
- * text names a regulation this tool doesn't support.
+ * The regulation named in a format tag or `Format:` line: a Showdown format id ("gen9championsvgc2026regmd"), a format
+ * name ("[Gen 9 Champions] VGC 2026 Reg M-D"), or "Reg M-D" / "Regulation M-D". Null when none is named or the text
+ * names a regulation this tool doesn't support. Never called on prose, and a bare "M-D" never counts (review B-2:
+ * "changes once M-D drops" named a regulation nobody chose).
  */
 export function regulationIn(text: string | null | undefined): RegulationId | null {
   const t = String(text ?? '');
-  const id = /gen9champions\w*?reg(m[a-z])/i.exec(t)?.[1] ?? /\breg(?:ulation)?[\s._-]*(m)[\s._-]*([a-z])\b/i.exec(t)?.slice(1).join('')
-    ?? /\b(m)-([a-z])\b/i.exec(t)?.slice(1).join('');
+  const id = regulationFormatId(t) ?? /\breg(?:ulation)?[\s._-]*(m)[\s._-]*([a-z])\b/i.exec(t)?.slice(1).join('');
   const reg = id?.toUpperCase();
   return isRegulationId(reg) ? reg : null;
 }
