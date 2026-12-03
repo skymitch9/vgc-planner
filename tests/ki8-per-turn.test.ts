@@ -72,11 +72,26 @@ test('KI-8: a Choice Specs hit is marked "damage understated" on the turn card a
   assert.match(summary, /class="gap-chip"[^>]*>item ignored: Choice Specs — damage understated</);
   const log = resultHTML(turn, sim, sim.start, {}, calcKnows);
   assert.match(log, /Incineroar <span class="dmg">[^<]+<\/span>.*item ignored: Choice Specs — damage understated/);
-  assert.equal((log.match(/gap-chip/g) ?? []).length, 1, 'only the Specs hit: Life Orb and Sitrus Berry are known, and Protect took no damage');
+  assert.equal((log.match(/gap-chip/g) ?? []).length, 1, 'only the Specs hit: Life Orb and Sitrus Berry are known, and Dragon Claw into the Vest is physical');
 
   // Once the calculator has the item, the marks go away by themselves; without a lookup nothing is marked.
   assert.doesNotMatch(summaryHTML(turn, sim, sim.start, {}, () => true), /gap-chip/);
   assert.doesNotMatch(resultHTML(turn, sim, sim.start), /gap-chip/);
+});
+
+test('KI-8: a Choice Specs move that has no effect (Thunderbolt into Garchomp) is not marked, on the card or in the log', () => {
+  const turn = newNode({ actions: [
+    act('me', 'Gholdengo', 'Thunderbolt', 'Garchomp'), act('me', 'Rillaboom', 'Wood Hammer', 'Incineroar'),
+    act('opp', 'Garchomp', 'Dragon Claw', 'Rillaboom'), act('opp', 'Incineroar', 'Flare Blitz', 'Rillaboom'),
+  ] });
+  const { sim, get } = play(paste(mon('Gholdengo', 'Good as Gold', ['Thunderbolt'], 'Choice Specs'), mon('Rillaboom', 'Grassy Surge', ['Wood Hammer'])),
+    paste(GARCHOMP, INCINEROAR), { me: ['Gholdengo', 'Rillaboom'], opp: ['Garchomp', 'Incineroar'] }, { me: [], opp: [] }, [turn]);
+  const r = get(turn);
+  assert.equal(r.status, 'ready', JSON.stringify(r));
+  if (r.status !== 'ready') return;
+  assert.equal(hitOn(r.log, 'Gholdengo', 'Thunderbolt').results[0]?.immune, true);
+  assert.doesNotMatch(summaryHTML(turn, sim, sim.start, {}, calcKnows), /gap-chip/);
+  assert.doesNotMatch(resultHTML(turn, sim, sim.start, {}, calcKnows), /gap-chip/);
 });
 
 test('KI-8: the same hit with Life Orb is not marked', () => {
@@ -125,8 +140,9 @@ test('KI-8: an item knocked off before the hit is not marked', () => {
 });
 
 test('KI-8: which hits an ignored item changes, and in which direction', () => {
+  const dealt = { minPct: 40, maxPct: 48 };
   const gaps = (attackerItem: string, targetItem: string, move: string, category?: string) =>
-    hitItemGaps({ attackerItem, targetItem }, move, category, calcKnows);
+    hitItemGaps({ ...dealt, attackerItem, targetItem }, move, category, calcKnows);
   assert.deepEqual(gaps('Choice Band', '', 'Earthquake', 'Physical'), [{ item: 'Choice Band', effect: 'understated' }]);
   assert.deepEqual(gaps('Choice Band', '', 'Body Press', 'Physical'), [], 'Body Press attacks with Defense');
   assert.deepEqual(gaps('Choice Band', '', 'Shadow Ball', 'Special'), []);
@@ -140,7 +156,11 @@ test('KI-8: which hits an ignored item changes, and in which direction', () => {
   }
   // An item the calculator lacks with no known role, or no category: not exact, either way.
   const unknown = (i: string): boolean => i !== 'Mystery Charm' && calcKnows(i);
-  assert.deepEqual(hitItemGaps({ attackerItem: 'Mystery Charm' }, 'Tackle', 'Physical', unknown), [{ item: 'Mystery Charm', effect: 'may be off' }]);
+  assert.deepEqual(hitItemGaps({ ...dealt, attackerItem: 'Mystery Charm' }, 'Tackle', 'Physical', unknown), [{ item: 'Mystery Charm', effect: 'may be off' }]);
+  // No damage shown, no mark (the card and the log agree).
+  for (const shown of [{ immune: true }, { substitute: 'hit' as const }, { protected: true }, { missed: true }, {}]) {
+    assert.deepEqual(hitItemGaps({ ...shown, attackerItem: 'Choice Specs' }, 'Shadow Ball', 'Special', calcKnows), [], JSON.stringify(shown));
+  }
   assert.deepEqual(gaps('Choice Specs', '', 'Shadow Ball'), [{ item: 'Choice Specs', effect: 'may be off' }]);
 });
 

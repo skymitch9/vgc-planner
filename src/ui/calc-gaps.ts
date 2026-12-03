@@ -54,8 +54,16 @@ const NO_DAMAGE_ROLE: ReadonlySet<string> = new Set([
   'weaknesspolicy', 'mirrorherb', 'adrenalineorb', 'flameorb', 'toxicorb', 'heatranite', 'latiasite', 'latiosite', 'tatsugirinite',
 ]);
 
+/**
+ * Whether a hit shows a damage number (the result card prints none for a protected, missed, blocked, immune or
+ * Substitute hit). Only those are marked, so the turn card and its log always agree.
+ */
+const showsDamage = (r: Partial<HitResult>): boolean =>
+  !r.protected && !r.substitute && !r.missed && !r.blockedBy && !r.immune && r.minPct !== undefined && r.maxPct !== undefined;
+
 /** The ignored items that change one hit's damage. `category` is the move's; an item with no known role "may be off". */
-export function hitItemGaps(hit: Pick<HitResult, 'attackerItem' | 'targetItem'>, move: string, category: string | undefined, known: (item: string) => boolean): ItemGap[] {
+export function hitItemGaps(hit: Partial<HitResult>, move: string, category: string | undefined, known: (item: string) => boolean): ItemGap[] {
+  if (!showsDamage(hit)) return [];
   const out: ItemGap[] = [];
   const check = (item: string | undefined, holder: 'attacker' | 'target'): void => {
     if (!item || known(item)) return;
