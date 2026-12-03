@@ -1,5 +1,5 @@
 import { config } from '../../config.ts';
-import { findNode, monsFor } from '../../domain/model.ts';
+import { findNode, monsFor, oppMons, teamMons } from '../../domain/model.ts';
 import type { FlowNode, Plan, PokemonSet, Sheet, Side, Team, TurnAction } from '../../domain/types.ts';
 import { simService, store } from '../../state/instance.ts';
 import type { SimView } from '../../state/sim-service.ts';
@@ -11,7 +11,7 @@ import { currentDex, loadDex } from '../../infra/dex-loader.ts';
 import { requestRender } from '../bus.ts';
 import { moveLabel } from '../move-type.ts';
 import { isPivotMove, refreshDrawerFoot, renderDrawer } from './drawer.ts';
-import { fieldStripHTML, hasDetails, ICON_CHEVRON, ICON_COPY, noticeHTML, resultHTML, summaryHTML } from './result-card.ts';
+import { fieldStripHTML, hasDetails, ICON_CHEVRON, ICON_COPY, ignoredItemsHTML, noticeHTML, resultHTML, summaryHTML } from './result-card.ts';
 import { session } from '../../state/account.ts';
 import { ICON_LINK } from '../share.ts';
 import { NAV_BUTTON, renderNav } from './sidebar.ts';
@@ -206,7 +206,7 @@ export function renderPlanView(main: HTMLElement, team: Team, plan: Plan): void 
     <button class="btn m-only more-btn" data-act="plan-more" data-team="${esc(team.id)}" data-plan="${esc(plan.id)}" aria-label="More actions" title="More actions">⋯</button>
     <div class="d-only">${extLinksHTML()}</div>
   </div>
-  <div id="notice">${noticeHTML(sim)}</div>
+  <div id="notice">${noticeHTML(sim)}${ignoredItemsHTML(sim, [...teamMons(team), ...oppMons(plan)], (i) => simService.calcHasItem(i))}</div>
   <div class="line-legend" id="line-legend">${legendHTML(sheet.children, store.ui.focusLine)}</div>
   <div class="workspace">
     <div class="canvas" id="canvas"><div class="canvas-inner ${isMobile() ? 'mobile' : ''}" id="cinner">${canvasInner(team, sheet, sim)}</div></div>
@@ -267,7 +267,7 @@ export function rerenderCanvas(force = false): void {
   applyDynamicStyles(host);
   drawForkColors(host);
   const notice = qs('#notice');
-  if (notice) notice.innerHTML = noticeHTML(sim);
+  if (notice) notice.innerHTML = noticeHTML(sim) + ignoredItemsHTML(sim, [...teamMons(team), ...oppMons(plan)], (i) => simService.calcHasItem(i));
   const legend = qs('#line-legend');
   if (legend) legend.innerHTML = legendHTML(plan.children, store.ui.focusLine);
   refreshDrawerFoot();

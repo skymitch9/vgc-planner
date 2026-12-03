@@ -252,3 +252,16 @@ export function noticeHTML(sim: SimView): string {
   if (!sim.native) return '<div class="notice">This calculator build has no Champions mode, so damage uses Gen 9 rules with Champions stats. Results may differ slightly.</div>';
   return '';
 }
+
+/**
+ * Items held in this gameplan that the damage calculator's data doesn't have, so it computes as if they weren't held
+ * (Reg M-D's Choice Specs, Assault Vest… in @smogon/calc 0.12.0: KNOWN_ISSUES KI-8). `known` asks the calculator.
+ * Says so instead of letting those numbers pass as right; it goes away by itself once the calculator has them.
+ */
+export function ignoredItemsHTML(sim: SimView, sets: readonly { item: string }[], known: (item: string) => boolean): string {
+  if (!sim.enabled || sim.status !== 'ready') return '';
+  const items = [...new Set(sets.map((s) => s.item.trim()).filter((i) => i && !known(i)))];
+  if (!items.length) return '';
+  const list = items.length === 1 ? items[0]! : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]!}`;
+  return `<div class="notice">Damage ignores ${esc(list)}: the damage calculator doesn't have ${items.length === 1 ? 'this item' : 'these items'} for Champions yet, so turns with ${items.length === 1 ? 'it' : 'them'} are calculated as if ${items.length === 1 ? 'it were not' : 'they were not'} held.</div>`;
+}

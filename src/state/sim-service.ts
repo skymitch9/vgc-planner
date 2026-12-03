@@ -68,6 +68,11 @@ export class SimService {
 
   private named: { base: Dex; showdown: object; dex: Dex } | null = null;
 
+  /** True when the calculator's own data has this item (it silently ignores one it doesn't); true until it loads. */
+  calcHasItem(name: string): boolean {
+    return this.engine ? !!this.engine.dex().findItem(name) : true;
+  }
+
   /** The calculator, loading it if needed. Rejects if it can't load. */
   async ready(): Promise<CalcEngine> {
     if (this.state === 'error') this.state = 'idle';

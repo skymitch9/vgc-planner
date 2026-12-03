@@ -18,6 +18,7 @@ import { parseShowdown } from '../src/domain/showdown.ts';
 import { statPoints } from '../src/domain/stats.ts';
 import type { Library } from '../src/domain/types.ts';
 import { notAllowedHTML, statTable } from '../src/ui/views/builder-stats.ts';
+import { ignoredItemsHTML } from '../src/ui/views/result-card.ts';
 
 const read = <T>(file: string): T => JSON.parse(readFileSync(new URL(`../src/data/${file}`, import.meta.url), 'utf8')) as T;
 const MC_DATA = read<DexData>('champions-mc.json');
@@ -248,6 +249,17 @@ test('the Cards editor names gain what only the Showdown data has; the calculato
   assert.ok(named.findItem('Choice Specs') && !named.findItem('Choice Specs')!.megaStone);
   assert.ok(named.findMove('Order Up'));
   assert.ok(named.hasAbility("Dragon's Maw"));
+});
+
+test('a gameplan says when the calculator ignores an item (Reg M-D items @smogon/calc 0.12.0 lacks), and only then', () => {
+  const ready = { enabled: true, status: 'ready', results: new Map(), start: null, native: true } as unknown as Parameters<typeof ignoredItemsHTML>[0];
+  const calcKnows = (i: string): boolean => !onlyInMD('', i);
+  const sets = [...parseShowdown(MD_TEAM), ...parseShowdown(MC_TEAM)];
+  const html = ignoredItemsHTML(ready, sets, calcKnows);
+  assert.match(html, /Damage ignores Choice Specs, Tatsugirinite and Latiasite:/);
+  assert.equal(ignoredItemsHTML(ready, parseShowdown(MC_TEAM), calcKnows), '', 'nothing to say for an M-C team');
+  assert.equal(ignoredItemsHTML(ready, sets, () => true), '', 'gone once the calculator has them');
+  assert.equal(ignoredItemsHTML({ enabled: true, status: 'loading' }, sets, calcKnows), '');
 });
 
 // ---- Import paths ---------------------------------------------------------------------------------------------
