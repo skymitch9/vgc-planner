@@ -151,7 +151,7 @@ test('KI-8: which hits an ignored item changes, and in which direction', () => {
   assert.deepEqual(gaps('Assault Vest', '', 'Shadow Ball', 'Special'), [], 'the Vest on the attacker changes nothing');
   assert.deepEqual(gaps('', 'Choice Specs', 'Shadow Ball', 'Special'), [], 'Specs on the target changes nothing');
   // The planner applies these itself, or they don't touch damage: the page banner names them, hits aren't marked.
-  for (const item of ['Weakness Policy', 'Mirror Herb', 'Adrenaline Orb', 'Flame Orb', 'Toxic Orb', 'Latiasite']) {
+  for (const item of ['Weakness Policy', 'Mirror Herb', 'Adrenaline Orb', 'Latiasite']) {
     assert.deepEqual(gaps(item, item, 'Shadow Ball', 'Special'), [], item);
   }
   // An item the calculator lacks with no known role, or no category: not exact, either way.
@@ -209,4 +209,21 @@ test('KI-8: an entry ability that needs a newcomer (Hospitality) gives "no calc 
   assert.deepEqual(get(next), { status: 'blocked', noCalc: 'Regidrago' });
   assert.deepEqual(sim.start.active, { me: ['Sinistcha', 'Regidrago'], opp: ['Rillaboom', 'Incineroar'] }, 'the leads are still known');
   assert.match(summaryHTML(first, sim, sim.start), /No calc data: Regidrago/);
+});
+
+test('KI-8 review C-1: Flame Orb and Toxic Orb are marked "may be off" (nothing applies them, so Guts / Facade / burn damage is wrong)', () => {
+  const dealt = { minPct: 40, maxPct: 48 };
+  for (const item of ['Flame Orb', 'Toxic Orb']) {
+    assert.deepEqual(hitItemGaps({ ...dealt, attackerItem: item }, 'Facade', 'Physical', calcKnows), [{ item, effect: 'may be off' }], `${item} on the attacker`);
+    assert.deepEqual(hitItemGaps({ ...dealt, targetItem: item }, 'Shadow Ball', 'Special', calcKnows), [{ item, effect: 'may be off' }], `${item} on the target`);
+  }
+  // Through a real turn: a Flame Orb Garchomp's Dragon Claw is marked on the card.
+  const turn = newNode({ actions: [
+    act('me', 'Gholdengo', 'Protect'), act('me', 'Garchomp', 'Dragon Claw', 'Incineroar'),
+    act('opp', 'Rillaboom', 'Wood Hammer', 'Gholdengo'), act('opp', 'Incineroar', 'Flare Blitz', 'Gholdengo'),
+  ] });
+  const { sim, get } = play(paste(GHOLDENGO('Life Orb'), mon('Garchomp', 'Rough Skin', ['Dragon Claw'], 'Flame Orb')), paste(RILLABOOM, INCINEROAR),
+    { me: ['Gholdengo', 'Garchomp'], opp: ['Rillaboom', 'Incineroar'] }, { me: [], opp: [] }, [turn]);
+  assert.equal(get(turn).status, 'ready', JSON.stringify(get(turn)));
+  assert.match(summaryHTML(turn, sim, sim.start, {}, calcKnows), /item ignored: Flame Orb — damage may be off/);
 });

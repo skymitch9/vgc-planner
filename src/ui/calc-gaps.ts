@@ -47,11 +47,12 @@ const DAMAGE_ROLE: Readonly<Record<string, { holder: 'attacker' | 'target'; cate
 };
 /**
  * Ignored items that don't change a hit's damage, so a hit isn't marked for them (the page banner still names them):
- * the planner applies Weakness Policy, Mirror Herb and Adrenaline Orb itself, Flame and Toxic Orb act at the end of the
- * turn, and for a Mega Stone the missing piece is the Mega itself (that turn has no calc data).
+ * the planner applies Weakness Policy, Mirror Herb and Adrenaline Orb itself, and for a Mega Stone the missing piece is
+ * the Mega itself (that turn has no calc data). Flame and Toxic Orb are NOT here: neither the planner nor the calculator
+ * applies them (the holder is never burned or poisoned), so Guts, Facade and burn damage are off: they "may be off".
  */
 const NO_DAMAGE_ROLE: ReadonlySet<string> = new Set([
-  'weaknesspolicy', 'mirrorherb', 'adrenalineorb', 'flameorb', 'toxicorb', 'heatranite', 'latiasite', 'latiosite', 'tatsugirinite',
+  'weaknesspolicy', 'mirrorherb', 'adrenalineorb', 'heatranite', 'latiasite', 'latiosite', 'tatsugirinite',
 ]);
 
 /**
