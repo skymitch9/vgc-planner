@@ -17,6 +17,7 @@ import { MD_ONLY, REGULATIONS, onlyInMD, regulationHeader, regulationIn, regulat
 import { parseShowdown } from '../src/domain/showdown.ts';
 import { statPoints } from '../src/domain/stats.ts';
 import type { Library } from '../src/domain/types.ts';
+import { notAllowedHTML, statTable } from '../src/ui/views/builder-stats.ts';
 
 const read = <T>(file: string): T => JSON.parse(readFileSync(new URL(`../src/data/${file}`, import.meta.url), 'utf8')) as T;
 const MC_DATA = read<DexData>('champions-mc.json');
@@ -210,6 +211,26 @@ test('"I can\'t see the spreads": every Pokémon of an M-D team has base stats i
   }
   // M-C teams keep every stat in the M-C data.
   for (const set of parseShowdown(MC_TEAM)) assert.ok(mc.species(set.species)?.baseStats);
+});
+
+test('"I can\'t see the spreads", on the page: the Builder shows a stat table with the paste\'s Stat Points', () => {
+  const sets = parseShowdown(MD_TEAM);
+  const regidrago = sets[0]!;
+  const inputs = (html: string): string[] => [...html.matchAll(/<input class="sp-in"[^>]*value="(\d+)"[^>]*>/g)].map((m) => m[0]);
+  // In its own regulation: the editable table, the paste's numbers.
+  const own = statTable(regidrago, md.species('Regidrago')!, md);
+  assert.deepEqual(inputs(own).map((i) => /value="(\d+)"/.exec(i)![1]), ['0', '0', '1', '32', '1', '32']);
+  assert.ok(inputs(own).every((i) => !i.includes('disabled')));
+  // On a team read as M-C (the bug): the warning AND the table, read-only, from the M-D data.
+  const html = notAllowedHTML(regidrago, mc, [mc, md]);
+  assert.match(html, /Regidrago isn't allowed in Reg M-C\. It is allowed in Reg M-D/);
+  assert.ok(html.includes('class="stat-table"'), 'the stat table is on the page');
+  assert.deepEqual(inputs(html).map((i) => /value="(\d+)"/.exec(i)![1]), ['0', '0', '1', '32', '1', '32']);
+  assert.ok(inputs(html).every((i) => i.includes('disabled')));
+  // With no data that knows it (a typo, or M-D not loaded yet): the Stat Points as pasted, never nothing.
+  const bare = notAllowedHTML(regidrago, mc, [mc]);
+  assert.ok(!bare.includes('stat-table'));
+  assert.match(bare, /SP 1 Def \/ 32 SpA \/ 1 SpD \/ 32 Spe/);
 });
 
 test('the Cards editor names gain what only the Showdown data has; the calculator\'s own entries win', () => {
