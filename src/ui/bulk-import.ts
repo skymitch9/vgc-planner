@@ -14,7 +14,8 @@ import { setProblems, teamProblems, writeTeam } from '../domain/dex.ts';
 import type { Dex } from '../domain/dex.ts';
 import { newTeam, setEstimated } from '../domain/model.ts';
 import { PASTE_SITE_LABEL, parsePasteLink } from '../domain/paste-links.ts';
-import { REGULATION } from '../domain/regulation.ts';
+import { REGULATION, REGULATIONS, regulationOfPaste, regulationOfSets } from '../domain/regulation.ts';
+import type { RegulationId } from '../domain/regulation.ts';
 import { parseShowdown, teamWarnings } from '../domain/showdown.ts';
 import { fillSpreads } from '../domain/team-feed.ts';
 import type { PokemonSet } from '../domain/types.ts';
@@ -43,7 +44,11 @@ const MAX_FILE_BYTES = config.backupUrl.maxBytes;
 
 /** One line of the preview: a team that can be imported, or something that could not be read (with why, in words). */
 type Row =
-  | { ok: true; name: string; sets: PokemonSet[]; paste: string; checked: boolean; problems: string[]; partial: boolean; dupOf: string }
+  | {
+    ok: true; name: string; sets: PokemonSet[]; paste: string; checked: boolean; problems: string[]; partial: boolean; dupOf: string;
+    /** The regulation it is checked against; `named` when a header, format line or paste note said so (then saved on the team). */
+    regulation: RegulationId; named: boolean;
+  }
   | { ok: false; source: string; error: string };
 type TeamRow = Extract<Row, { ok: true }>;
 
@@ -55,6 +60,7 @@ function rowHTML(row: Row, index: number): string {
   }
   const badges = [
     row.dupOf ? `<span class="tt-badge part">duplicate of ${esc(row.dupOf)}</span>` : '',
+    row.regulation !== 'MC' || row.named ? `<span class="tt-badge" title="${esc(row.named ? 'Named by the paste' : 'Worked out from the Pokémon on it')}">${esc(REGULATIONS[row.regulation].label)}</span>` : '',
     row.partial ? `<span class="tt-badge est" title="${esc(`A team has ${REGULATION.teamSize} Pokémon; this one has ${row.sets.length}`)}">partial team</span>` : '',
   ].join('');
   const problems = row.problems.length
@@ -189,6 +195,14 @@ export function openImport(tab: ImportTab = 'pastes', { url }: { url?: string } 
     try {
       status.textContent = 'Loading the Pokémon data…';
       try { dex = await loadDex(); } catch { dex = null; }
+      // Each team is checked against its own regulation's data; M-D's loads only when a team needs it.
+      const dexes = new Map<RegulationId, Dex | null>([['MC', dex]]);
+      const dexFor = async (reg: RegulationId): Promise<Dex | null> => {
+        if (!dexes.has(reg)) { try { dexes.set(reg, await loadDex(reg)); } catch { dexes.set(reg, null); } }
+        return dexes.get(reg) ?? null;
+      };
+      const regs = new Set<RegulationId>(items.flatMap((i) => (i.kind === 'paste' ? [i.regulation ?? regulationOfPaste(i.paste) ?? regulationOfSets(parseShowdown(i.paste))] : [])));
+      for (const r of regs) await dexFor(r);
       if (stale()) return;
 
       // Teams already in the library, by content, so that importing the same text twice is noticed. A team whose
@@ -200,8 +214,11 @@ export function openImport(tab: ImportTab = 'pastes', { url }: { url?: string } 
       }
       const names = store.library.teams.map((t) => t.name);
       const next: Row[] = [];
-      const addTeam = (item: BulkPaste, hint: string | undefined): void => {
+      const addTeam = async (item: BulkPaste, hint: string | undefined): Promise<void> => {
         const sets = parseShowdown(item.paste);
+        const named = item.regulation ?? regulationOfPaste(item.paste);
+        const regulation = named ?? regulationOfSets(sets);
+        const rowDex = await dexFor(regulation);
         const keys = [teamKey(sets), ...(dex ? [teamKey(fillSpreads(sets, dex).sets)] : [])];
         const dupOf = keys.map((k) => known.get(k)).find((n) => n !== undefined) ?? '';
         const name = nameFor(sets, hint, names);
@@ -209,8 +226,8 @@ export function openImport(tab: ImportTab = 'pastes', { url }: { url?: string } 
         for (const k of keys) if (!known.has(k)) known.set(k, `${name} (in this list)`);
         next.push({
           ok: true, name, sets, paste: item.paste, dupOf, checked: !dupOf,
-          partial: sets.length < REGULATION.teamSize,
-          problems: dex ? [...teamProblems(sets, dex), ...sets.flatMap((s) => setProblems(s, dex!))] : teamWarnings(sets),
+          partial: sets.length < REGULATION.teamSize, regulation, named: !!named,
+          problems: rowDex ? [...teamProblems(sets, rowDex), ...sets.flatMap((s) => setProblems(s, rowDex))] : teamWarnings(sets),
         });
       };
 
@@ -218,7 +235,7 @@ export function openImport(tab: ImportTab = 'pastes', { url }: { url?: string } 
       let linkIndex = 0;
       // One link at a time, in order: the paste sites are someone else's servers.
       for (const item of items) {
-        if (item.kind === 'paste') { addTeam(item, item.name); continue; }
+        if (item.kind === 'paste') { await addTeam(item, item.name); continue; }
         if (item.kind === 'badlink') {
           next.push({ ok: false, source: item.url, error: 'This isn’t a pokepast.es or vrpastes.com team link, so it can’t be loaded. Paste the team’s text instead.' });
           continue;
@@ -234,7 +251,7 @@ export function openImport(tab: ImportTab = 'pastes', { url }: { url?: string } 
           if (stale()) return;
           const teams = splitBulk(paste).filter((i): i is BulkPaste => i.kind === 'paste');
           if (!teams.length) next.push({ ok: false, source: item.url, error: `That ${PASTE_SITE_LABEL[link.site]} link has no Pokémon in it.` });
-          for (const t of teams) addTeam(t, title || t.name);
+          for (const t of teams) await addTeam(t, title || t.name);
         } catch (e) {
           fetched.delete(link.api);
           if (stale()) return;
@@ -281,6 +298,7 @@ export function openImport(tab: ImportTab = 'pastes', { url }: { url?: string } 
       names.push(name);
       const team = newTeam(name, paste.slice(0, LIMITS.textLength));
       setEstimated(team, estimated);
+      if (row.named) team.regulation = row.regulation;
       store.library.teams.push(team);
       created.push(team.id);
     }

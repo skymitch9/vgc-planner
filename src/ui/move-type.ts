@@ -2,7 +2,7 @@
  * Type colours for moves. The one place that maps a type name to its CSS class (`t-fire`, coloured in
  * src/styles/builder.css), shared by the type chip and by every move name the app shows.
  */
-import { currentDex } from '../infra/dex-loader.ts';
+import { anyDex } from '../infra/dex-loader.ts';
 import { esc } from './dom.ts';
 
 /** The 18 types a move can have. */
@@ -30,8 +30,8 @@ export const typeChip = (type: string): string => `<span class="type ${typeClass
 /** Finds a move's type by name; null or '' when it doesn't know the move. */
 export type TypeLookup = (move: string) => string | null | undefined;
 
-/** Where a move's type is looked up, in order: the Reg M-C data once loaded, then whatever is registered. */
-const sources: TypeLookup[] = [(move) => currentDex()?.move(move)?.type];
+/** Where a move's type is looked up, in order: a regulation's data once loaded (M-C and M-D list the same moves), then whatever is registered. */
+const sources: TypeLookup[] = [(move) => anyDex()?.move(move)?.type];
 
 /** Adds a fallback source (the damage calculator's move data, for moves the Reg M-C data doesn't list). */
 export const addMoveTypeSource = (lookup: TypeLookup): void => { sources.push(lookup); };

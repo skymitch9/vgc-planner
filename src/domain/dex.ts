@@ -1,10 +1,12 @@
 /**
  * What is legal in the current regulation and what people actually play, as plain data plus lookups.
  *
- * Both datasets are generated, never edited by hand:
- * - `src/data/champions-mc.json` (`npm run champions-data`): Pokémon Showdown's own TeamValidator decided every
- *   species, ability, item and learnable move for [Gen 9 Champions] VGC 2026 Reg M-C.
- * - `src/data/usage-mc.json` (`npm run usage`): Smogon's monthly usage stats for the same format.
+ * One Dex per regulation (see regulation.ts). Both datasets are generated, never edited by hand:
+ * - `src/data/champions-<reg>.json` (`npm run champions-data -- <showdown> --reg mc|md`): Pokémon Showdown's own
+ *   TeamValidator decided every species, ability, item and learnable move for [Gen 9 Champions] VGC 2026 Reg M-C /
+ *   Reg M-D.
+ * - `src/data/usage-mc.json` (`npm run usage`): Smogon's monthly usage stats for Reg M-C. Reg M-D has none yet, so its
+ *   Dex carries the M-C stats as a stand-in ({@link Dex.usageStandIn}).
  *
  * No DOM here, so the same checks can run on a server.
  */
@@ -69,6 +71,9 @@ export interface UsageMon {
 }
 export interface UsageData { format: string; month: string; cutoff: number; battles: number; mons: UsageMon[] }
 
+/** "[Gen 9 Champions] VGC 2026 Reg M-D" -> "Reg M-D". */
+export const regulationLabel = (format: string): string => format.replace(/^\[[^\]]+\]\s*/, '').replace(/^VGC \d+\s*/, '');
+
 export const toID = (s: string | null | undefined): string => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 export class Dex {
@@ -99,6 +104,15 @@ export class Dex {
       this.usageBySpecies.set(id, [...(this.usageBySpecies.get(id) ?? []), u]);
     }
   }
+
+  /** The regulation's short name from the data: "Reg M-C", "Reg M-D". */
+  get label(): string { return regulationLabel(this.data.format); }
+
+  /** True when the usage stats are another regulation's, standing in until this one has its own. */
+  get usageStandIn(): boolean { return !!this.usage && this.usage.format !== this.data.format; }
+
+  /** The usage stats' own regulation ("Reg M-C"), for saying where a stand-in comes from. */
+  get usageLabel(): string { return this.usage ? regulationLabel(this.usage.format) : ''; }
 
   /** A species by any spelling. A Mega name ("Garchomp-Mega-Z") resolves to its base species. */
   species(name: string): DexSpecies | null {

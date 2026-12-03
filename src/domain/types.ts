@@ -1,3 +1,4 @@
+import type { RegulationId } from './regulation.ts';
 /**
  * Core domain types. Everything here is plain, JSON-serialisable data so the same shapes
  * can be persisted in the browser today and sent over an API tomorrow.
@@ -157,6 +158,12 @@ export interface Team {
    * paste published none. Shown as "Estimated spread"; a species leaves the list once its spread is edited by hand.
    */
   estimatedSpreads?: string[];
+  /**
+   * The regulation the team is built for, when it is known for sure: picked by hand, or read from a format header or
+   * note when the team was imported. Absent on every team made before 2026-12-03 and whenever nothing said; then it
+   * is inferred from the paste each time it is needed (see teamRegulationId in model.ts) and never written back.
+   */
+  regulation?: RegulationId;
 }
 
 /** Everything the user owns. This is the unit that gets persisted. */

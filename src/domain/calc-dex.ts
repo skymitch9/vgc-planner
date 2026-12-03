@@ -132,3 +132,44 @@ export function closest(names: readonly string[], typed: string): string {
   }
   return best;
 }
+
+/** The parts of a regulation's legality data (domain/dex.ts `DexData`) read here; kept structural to avoid a cycle. */
+interface ShowdownData {
+  species: { name: string; types: string[]; baseStats: StatTable; abilities: string[]; megas?: { name: string; item: string; types: string[]; baseStats: StatTable; ability: string }[] }[];
+  items: { name: string; mega?: true }[];
+  moves: Record<string, { name: string; type: string; category: string; bp?: number }>;
+  abilities: Record<string, string>;
+}
+
+/**
+ * Adds to a calculator dex what a regulation's Showdown data has and the calculator's doesn't, so the editor knows
+ * every legal name. Needed since Reg M-D: @smogon/calc 0.12.0's Champions data has none of the 26 Pokémon M-D added
+ * (Regidrago, Latias, Heatran, Dondozo…), their Megas, or the 12 items M-C banned (Choice Specs, Assault Vest…).
+ * The calculator's own entries win; nothing it has is changed.
+ */
+export function withShowdownNames(base: Dex, data: ShowdownData): Dex {
+  const species = [...base.species];
+  const items = [...base.items];
+  const moves = [...base.moves];
+  const has = <T extends { name: string }>(list: readonly T[]): Set<string> => new Set(list.map((x) => toID(x.name)));
+  const knownSpecies = has(species);
+  const megaFor = new Map<string, Record<string, string>>();
+  for (const s of data.species) {
+    if (!knownSpecies.has(toID(s.name))) species.push({ name: s.name, types: [...s.types], base: { ...s.baseStats }, abilities: [...s.abilities] });
+    for (const m of s.megas ?? []) {
+      megaFor.set(toID(m.item), { ...(megaFor.get(toID(m.item)) ?? {}), [s.name]: m.name });
+      if (!knownSpecies.has(toID(m.name))) species.push({ name: m.name, types: [...m.types], base: { ...m.baseStats }, abilities: [m.ability] });
+    }
+  }
+  const knownItems = has(items);
+  for (const i of data.items) {
+    if (knownItems.has(toID(i.name))) continue;
+    items.push({ name: i.name, megaStone: !!i.mega, berry: / Berry$/.test(i.name), megaFor: megaFor.get(toID(i.name)) ?? {} });
+  }
+  const knownMoves = has(moves);
+  for (const m of Object.values(data.moves)) {
+    if (!knownMoves.has(toID(m.name))) moves.push({ name: m.name, type: m.type, category: m.category, bp: m.bp ?? 0 });
+  }
+  const abilities = [...new Set([...base.abilities, ...Object.keys(data.abilities)])];
+  return makeDex(species.sort(byName), moves.sort(byName), items.sort(byName), abilities.sort((a, b) => a.localeCompare(b)));
+}

@@ -1,7 +1,9 @@
 import { turnResultsGate } from '../domain/simulation/gate.ts';
 import { createEngine } from '../domain/simulation/engine.ts';
 import type { CalcEngine, MoveInfo } from '../domain/simulation/engine.ts';
+import { withShowdownNames } from '../domain/calc-dex.ts';
 import type { Dex } from '../domain/calc-dex.ts';
+import { currentDex } from '../infra/dex-loader.ts';
 import type { CalcLoader } from '../domain/simulation/calc-types.ts';
 import type { TurnResult } from '../domain/simulation/log.ts';
 import { simulateSheet } from '../domain/simulation/plan.ts';
@@ -51,10 +53,20 @@ export class SimService {
     return this.engine && name ? this.engine.moveInfo(name) : null;
   }
 
-  /** Names for the team editor's suggestions, or null until the calculator has loaded. */
+  /**
+   * Names for the team editor's suggestions, or null until the calculator has loaded. Once a regulation's legality
+   * data has loaded too (Reg M-D's is the widest), the names only it knows are added (see withShowdownNames).
+   */
   dex(): Dex | null {
-    return this.engine ? this.engine.dex() : null;
+    const base = this.engine ? this.engine.dex() : null;
+    if (!base) return null;
+    const showdown = currentDex('MD') ?? currentDex('MC');
+    if (!showdown) return base;
+    if (this.named?.base !== base || this.named.showdown !== showdown) this.named = { base, showdown, dex: withShowdownNames(base, showdown.data) };
+    return this.named.dex;
   }
+
+  private named: { base: Dex; showdown: object; dex: Dex } | null = null;
 
   /** The calculator, loading it if needed. Rejects if it can't load. */
   async ready(): Promise<CalcEngine> {

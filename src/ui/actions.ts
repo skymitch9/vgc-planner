@@ -7,6 +7,7 @@ import { fileName, slug } from '../domain/strings.ts';
 import { nextActions } from '../domain/simulation/state.ts';
 import { showdownPaste, writeTeam } from '../domain/dex.ts';
 import type { Side, SlotKind, Team } from '../domain/types.ts';
+import { regulationOfPaste } from '../domain/regulation.ts';
 import { loadDex } from '../infra/dex-loader.ts';
 import { store } from '../state/instance.ts';
 import { requestRender } from './bus.ts';
@@ -92,6 +93,9 @@ export async function createTeam(): Promise<void> {
   const mons = parseShowdown(input.paste);
   const team = newTeam(input.name || (mons[0] ? `${mons[0].species} team` : 'My team'), input.paste);
   setEstimated(team, input.estimated);
+  // A paste that names its regulation (a teambuilder header or a Format: line) keeps it after edits drop the header.
+  const named = regulationOfPaste(input.paste);
+  if (named) team.regulation = named;
   store.library.teams.push(team);
   Object.assign(store.ui, { teamId: team.id, planId: null });
   store.ui.open[team.id] = true;

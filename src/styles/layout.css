@@ -132,3 +132,5 @@ textarea.paste:focus, .field:focus { border-color: var(--me); outline: none; }
 .plan-card:hover { border-color: var(--me); }
 .plan-card .nm { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .muted { color: var(--ink-3); }
+.reg-chip { border: 0; cursor: pointer; font-family: inherit; line-height: inherit; }
+.reg-chip:hover, .reg-chip:focus-visible { filter: brightness(0.95); outline: 2px solid var(--me); outline-offset: 1px; }

@@ -7,7 +7,6 @@
  * Nature+ with their usage, the team mixed in, a name filter, and opponent toggles (Icy Wind, Paralyzed, Scarf).
  */
 import type { Dex } from '../domain/dex.ts';
-import { REGULATION } from '../domain/regulation.ts';
 import type { FoeToggles, MetaRow, SpeedEntry, SpeedToggles } from '../domain/speed-tiers.ts';
 import { NO_FOE_TOGGLES, NO_TOGGLES, filterMeta, matchup, metaEntries, metaMatchup, metaSpeedList, speedTiers, teamEntries, threatEntries } from '../domain/speed-tiers.ts';
 import type { PokemonSet } from '../domain/types.ts';
@@ -32,13 +31,15 @@ export function openSpeedTiers(dex: Dex, team: readonly PokemonSet[]): void {
   let query = '';
   let picked: string | null = null;
 
-  const tiersIntro = `Level 50 Speed from each paste's nature and Stat Points, fastest first${usage ? `, against the ${THREATS} most used Pokémon (Smogon usage for ${esc(usage.month)}): their most common spread and the max-Speed benchmark` : ''}. Click one of your Pokémon to compare it.`;
-  const metaIntro = (): string => `The ${size} most used Pokémon${usage ? ` (Smogon usage for ${esc(usage.month)})` : ''} at Level 50: Min is 0 Speed SP with a neutral nature, Max is 32 SP neutral, Max+ is 32 SP with a +Speed nature. Placed by Max+ (by Min under Trick Room), your team mixed in. Click one of your Pokémon to colour what it outspeeds.`;
+  // Reg M-D has no usage stats yet: its list is Reg M-C's, and says so.
+  const usageSource = usage ? `Smogon usage for ${esc(usage.month)}${dex.usageStandIn ? ` of ${esc(dex.usageLabel)}, standing in for ${esc(dex.label)}` : ''}` : '';
+  const tiersIntro = `Level 50 Speed from each paste's nature and Stat Points, fastest first${usage ? `, against the ${THREATS} most used Pokémon (${usageSource}): their most common spread and the max-Speed benchmark` : ''}. Click one of your Pokémon to compare it.`;
+  const metaIntro = (): string => `The ${size} most used Pokémon${usage ? ` (${usageSource})` : ''} at Level 50: Min is 0 Speed SP with a neutral nature, Max is 32 SP neutral, Max+ is 32 SP with a +Speed nature. Placed by Max+ (by Min under Trick Room), your team mixed in. Click one of your Pokémon to colour what it outspeeds.`;
 
   const overlay = document.createElement('div');
   overlay.className = 'overlay';
   overlay.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="Speed tiers">
-    <div class="modal-head"><h2>Speed tiers · ${esc(REGULATION.label)}</h2>
+    <div class="modal-head"><h2>Speed tiers · ${esc(dex.label)}</h2>
       <p id="st-intro">${tiersIntro}</p>
       ${usage ? `<div class="st-toggles mt-s"><label>View <select class="input sm" id="st-view"><option value="tiers" selected>Speed tiers</option><option value="meta">Meta speed list</option></select></label></div>` : ''}
       <div class="st-toggles mt-s">

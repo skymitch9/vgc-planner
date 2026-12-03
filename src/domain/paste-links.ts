@@ -2,6 +2,7 @@
  * Team links from paste sites: recognising them, and turning what the sites return into a Showdown paste.
  * Fetching lives in infra/paste-links.ts.
  */
+import { regulationHeader, regulationIn, regulationOfPaste } from './regulation.ts';
 
 export type PasteSite = 'pokepaste' | 'vrpastes';
 
@@ -51,7 +52,11 @@ export function readPokepaste(data: unknown): FetchedPaste {
   const d = (data ?? {}) as Record<string, unknown>;
   const paste = str(d.paste).replace(/\r\n?/g, '\n').split('\n').map((l) => l.trimEnd()).join('\n');
   if (!paste) throw new Error('That pokepast.es link has no team in it.');
-  return { paste: paste.slice(0, MAX_PASTE), title: realTitle(d.title) };
+  // The regulation lives in the notes ("Format: gen9championsvgc2026regmd") or the title ("… Reg M-D"), which are not
+  // part of the team text: it is carried over as a teambuilder header line, which every reader of a paste handles.
+  const notes = str(d.notes);
+  const reg = regulationOfPaste(paste) ? null : (regulationOfPaste(notes) ?? regulationIn(notes) ?? regulationIn(str(d.title)));
+  return { paste: (reg ? `${regulationHeader(reg)}\n${paste}` : paste).slice(0, MAX_PASTE), title: realTitle(d.title) };
 }
 
 const EV_LABEL: ReadonlyArray<[string, string]> = [['hp', 'HP'], ['atk', 'Atk'], ['def', 'Def'], ['spa', 'SpA'], ['spd', 'SpD'], ['spe', 'Spe']];
