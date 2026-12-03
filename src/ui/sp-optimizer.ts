@@ -12,6 +12,7 @@ import { PRESET_LABEL, evsLine, minSpToKO, minSpToSurvive, presetSet, rewriteSpr
 import { STAT_KEYS, STAT_LABEL } from '../domain/stats.ts';
 import type { PokemonSet, Team } from '../domain/types.ts';
 import { simService, store } from '../state/instance.ts';
+import { ignoredItems, ignoredItemsOptimizerNote } from './calc-gaps.ts';
 import { requestRender } from './bus.ts';
 import { MOVE_HEADER, moveOptions, speciesOptions } from './builder-html.ts';
 import { esc, must, qs } from './dom.ts';
@@ -233,7 +234,8 @@ export function openSpOptimizer(dex: Dex, team: Team, slot: number): void {
       const t0 = performance.now();
       result = state.mode === 'ko' ? minSpToKO(engine, query) : minSpToSurvive(engine, query);
       must('#spo-time', overlay).textContent = `Worked out in ${Math.round(performance.now() - t0)} ms`;
-      resultBox.innerHTML = resultHTML(result, mine, target, state.mode);
+      // KI-8: an item the calculator lacks (Choice Specs, Assault Vest…) is left out of the search; say so with the answer.
+      resultBox.innerHTML = ignoredItemsOptimizerNote(ignoredItems([query.attacker, query.defender], (i) => simService.calcHasItem(i))) + resultHTML(result, mine, target, state.mode);
       applyBtn.disabled = !result.ok || (!result.natureChange && STAT_KEYS.every((k) => result!.added[k] === 0));
     }, (e: unknown) => {
       resultBox.innerHTML = `<div class="warn">${esc(e instanceof Error ? e.message : String(e))}</div>`;

@@ -19,6 +19,7 @@ import { statPoints } from '../src/domain/stats.ts';
 import type { Library } from '../src/domain/types.ts';
 import { notAllowedHTML, statTable } from '../src/ui/views/builder-stats.ts';
 import { ignoredItemsHTML } from '../src/ui/views/result-card.ts';
+import { ignoredItems, ignoredItemsBanner, ignoredItemsOptimizerNote } from '../src/ui/calc-gaps.ts';
 
 const read = <T>(file: string): T => JSON.parse(readFileSync(new URL(`../src/data/${file}`, import.meta.url), 'utf8')) as T;
 const MC_DATA = read<DexData>('champions-mc.json');
@@ -274,8 +275,43 @@ test('a pokepast.es team whose notes or title name the regulation gets it as a h
   const fromNotes = readPokepaste({ title: 'Rain', notes: 'Format: gen9championsvgc2026regmd\nGood luck', paste: MC_TEAM });
   assert.equal(regulationOfPaste(fromNotes.paste), 'MD');
   assert.equal(parseShowdown(fromNotes.paste).length, 2, 'the header line is not a Pokémon');
-  assert.equal(regulationOfPaste(readPokepaste({ title: 'Reg M-D Rain', notes: '', paste: MC_TEAM }).paste), 'MD');
+  assert.equal(regulationOfPaste(readPokepaste({ title: 'Rain gen9championsvgc2026regmd', notes: '', paste: MC_TEAM }).paste), 'MD', 'a format id in the title');
   assert.equal(readPokepaste({ title: 'Rain', notes: 'nothing', paste: MC_TEAM }).paste, MC_TEAM.trimEnd(), 'no note, no change');
+});
+
+test('review B-2: prose in a pokepast.es note or title never names the regulation; only an explicit token does', () => {
+  // Fable's reproduction: an M-C team whose note mentions M-D in passing got an M-D header, then a stored MD.
+  const prose = readPokepaste({ title: 'Vegas top cut', notes: 'Top cut at Vegas. Will need changes once M-D drops', paste: MC_TEAM });
+  assert.equal(prose.paste, MC_TEAM.trimEnd(), 'the paste is left alone');
+  assert.equal(regulationOfPaste(prose.paste), null);
+  for (const title of ['Reg M-D prep', 'M-D Rain', 'for Reg M-D later']) {
+    assert.equal(regulationOfPaste(readPokepaste({ title, notes: '', paste: MC_TEAM }).paste), null, title);
+  }
+  assert.equal(regulationIn('changes once M-D drops'), null, 'a bare M-D is not a format');
+  // Explicit tokens still count.
+  assert.equal(regulationOfPaste(readPokepaste({ title: 'x', notes: 'Format: [Gen 9 Champions] VGC 2026 Reg M-D', paste: MC_TEAM }).paste), 'MD');
+  assert.equal(regulationOfPaste(readPokepaste({ title: 'x', notes: 'gl\nFormat: gen9championsvgc2026regmd', paste: MC_TEAM }).paste), 'MD');
+  // And through bulk import nothing is stored for the prose team: the split carries no regulation.
+  const items = splitBulk(prose.paste).filter((i) => i.kind === 'paste');
+  assert.ok(items.every((i) => !('regulation' in i)));
+});
+
+test('review B-1: the SP optimizer says when its answer ignores an item the calculator lacks, like the gameplan banner', () => {
+  const calcKnows = (i: string): boolean => !onlyInMD('', i);
+  const specs = parseShowdown(MD_TEAM)[1]!; // Gholdengo @ Choice Specs
+  const target = parseShowdown(MC_TEAM)[1]!; // Garchomp @ Garchompite
+  const items = ignoredItems([specs, target], calcKnows);
+  assert.deepEqual(items, ['Choice Specs']);
+  const note = ignoredItemsOptimizerNote(items);
+  assert.match(note, /This result ignores Choice Specs: the damage calculator doesn't have this item for Champions yet/);
+  const av = parseShowdown(`Rillaboom @ Assault Vest
+Ability: Grassy Surge
+- Fake Out`)[0]!;
+  assert.match(ignoredItemsOptimizerNote(ignoredItems([target, av], calcKnows)), /ignores Assault Vest/);
+  assert.equal(ignoredItemsOptimizerNote(ignoredItems(parseShowdown(MC_TEAM), calcKnows)), '', 'nothing for M-C items');
+  assert.equal(ignoredItemsOptimizerNote(ignoredItems([specs], () => true)), '', 'gone once the calculator has it');
+  // The gameplan banner names the same items from the same helper.
+  assert.match(ignoredItemsBanner(items), /Damage ignores Choice Specs:/);
 });
 
 // ---- The library: old records unchanged, the new field round-trips ----------------------------------------------
