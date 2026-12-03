@@ -50,6 +50,8 @@ try {
   // team
   await page.click('.empty button[data-act="new-team"]');
   await page.fill('#nt-name', 'Rain offense');
+  // The dialog starts on "Build it here" (upstream, 2026-11); the paste box shows once "Paste a team" is picked.
+  await page.click('[data-start="paste"]');
   await page.fill('#nt-paste', mine);
   await page.click('.modal-foot .btn.primary');
   await page.waitForSelector('#team-name');
@@ -66,8 +68,10 @@ try {
   await page.fill('#tb-search', 'incineroar');
   await page.click('[data-add="Incineroar"]');
   await page.waitForSelector('.slot.on[title^="Incineroar"]');
-  await page.click('[data-mode="paste"]');
+  // The other tab is upstream's card view (2026-12 merge); its paste opens with "Edit as text".
+  await page.click('[data-mode="cards"]');
   assert.match(await page.textContent('.mon-grid'), /SP 32 HP \/ 32 Atk \/ 2 Spe/);
+  await page.click('#toggle-paste');
   assert.match(await page.inputValue('#team-paste'), /Incineroar @ Sitrus Berry[\s\S]*- Fake Out/);
 
   // gameplan
