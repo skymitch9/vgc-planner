@@ -79,7 +79,7 @@ function checkTurns(tab: PlanTab, turns: readonly FlowNode[]): string[] {
   return turns.flatMap((n, i) => {
     const r = view.results.get(n.id);
     if (!r || r.status === 'ready' || r.status === 'blocked') return [];
-    return [`Turn ${i + 1}: ${r.status === 'error' ? r.message : r.missing[0] ?? 'incomplete'}`];
+    return [`Turn ${i + 1}: ${r.status === 'error' ? (r.noCalc ? `no calc data (${r.noCalc} isn't in the damage calculator yet)` : r.message) : r.missing[0] ?? 'incomplete'}`];
   });
 }
 

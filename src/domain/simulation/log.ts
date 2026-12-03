@@ -32,6 +32,12 @@ export interface HitResult {
   substitute?: 'hit' | 'broken';
   /** Number of hits, for moves whose hit count depends on the battle (Beat Up). */
   hits?: number;
+  /**
+   * The items the damage calculator was given for this hit (held, and not under Magic Room), so the UI can say when the
+   * calculator ignores one (KNOWN_ISSUES KI-8). Only set when the calculator worked out the damage.
+   */
+  attackerItem?: string;
+  targetItem?: string;
 }
 
 export interface DebuffTarget { side: Side; mon: string; protected?: boolean; blocked?: string; changes?: StatChange[] }
@@ -41,7 +47,8 @@ export interface StatusTarget { side: Side; mon: string; protected?: boolean; st
 
 /** What happened during a turn, in order. `mon` is always the actor (or, for entry effects, the affected Pokémon). */
 export type LogEntry =
-  | { type: 'hit'; side: Side; mon: string; move: string; results: HitResult[]; self?: StatChange[] }
+  /** `category`: the move's ("Physical" / "Special"), as the calculator has it. */
+  | { type: 'hit'; side: Side; mon: string; move: string; category?: string; results: HitResult[]; self?: StatChange[] }
   | { type: 'boost'; side: Side; mon: string; move: string; changes: StatChange[] }
   | { type: 'debuff'; side: Side; mon: string; move: string; targets: DebuffTarget[] }
   | { type: 'status'; side: Side; mon: string; move: string; targets: StatusTarget[] }
@@ -106,6 +113,10 @@ export type TurnResult =
    */
   | { status: 'ready'; log: LogEntry[]; entry: LogEntry[]; end: EndMon[]; state: BattleState; field: FieldState; outcome: Outcome | null; order: Record<string, number>; ties: SpeedTie[] }
   | { status: 'incomplete'; missing: string[]; field: FieldState }
-  | { status: 'error'; message: string }
-  /** `over`: the battle already ended earlier in this branch (as opposed to an earlier turn being unfinished). */
-  | { status: 'blocked'; over?: true };
+  /** `noCalc`: the turn needs a Pokémon the damage calculator has no data for (KNOWN_ISSUES KI-8): not a fault. */
+  | { status: 'error'; message: string; noCalc?: string }
+  /**
+   * `over`: the battle already ended earlier in this branch (as opposed to an earlier turn being unfinished).
+   * `noCalc`: an earlier turn in this branch has no result because of a Pokémon the calculator lacks.
+   */
+  | { status: 'blocked'; over?: true; noCalc?: string };

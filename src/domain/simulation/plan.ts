@@ -23,18 +23,22 @@ export function simulateSheet(engine: CalcEngine, team: Team, plan: Sheet): { re
     const decides = init.entryTies.some((t) => t.keys.every((k) => node.tieOrder?.includes(k)));
     return decides ? initState(engine, plan, teamMons(team), oppMons(plan), node.tieOrder) : init;
   };
-  const walk = (nodes: FlowNode[], start: BattleState | null, depth: number, over: boolean): void => {
+  /** `noCalc`: the branch stopped at a turn that needs a Pokémon the calculator has no data for. */
+  const walk = (nodes: FlowNode[], start: BattleState | null, depth: number, over: boolean, noCalc?: string): void => {
     for (const node of nodes) {
       if (!start) {
-        results.set(node.id, over ? { status: 'blocked', over: true } : { status: 'blocked' });
-        walk(node.children, null, depth + 1, over);
+        results.set(node.id, over ? { status: 'blocked', over: true } : noCalc ? { status: 'blocked', noCalc } : { status: 'blocked' });
+        walk(node.children, null, depth + 1, over, noCalc);
         continue;
       }
       const first = depth === 1 ? startFor(node) : null;
-      const result = simulateTurn(engine, structuredClone(first ? first.st : start), node, first ? first.entry : [], first ? first.entryTies : []);
+      // An entry ability needed a Pokémon the calculator lacks: no turn can start from that battle.
+      const result: TurnResult = first?.noCalc
+        ? { status: 'error', message: `${first.noCalc} isn't in the calculator's data`, noCalc: first.noCalc }
+        : simulateTurn(engine, structuredClone(first ? first.st : start), node, first ? first.entry : [], first ? first.entryTies : []);
       results.set(node.id, result);
       const ended = result.status === 'ready' && result.outcome !== null;
-      walk(node.children, result.status === 'ready' && !ended ? result.state : null, depth + 1, over || ended);
+      walk(node.children, result.status === 'ready' && !ended ? result.state : null, depth + 1, over || ended, result.status === 'error' ? result.noCalc : undefined);
     }
   };
   walk(plan.children, init.st, 1, false);

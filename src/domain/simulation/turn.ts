@@ -8,7 +8,7 @@ import { Effects, share } from './effects.ts';
 import type { CalcEngine, HitCalc, MoveInfo } from './engine.ts';
 import type { DebuffTarget, EndMon, HitResult, LogEntry, SpeedTie, StatusTarget, TurnResult } from './log.ts';
 import type { BattleState, FieldState, MonState } from './state.ts';
-import { aliveActive, bench, effSpeed, entryOrder, heldItem, monKey, newScratch, noHazards, onFieldKey, otherSide, outcomeOf, refreshStats, statsOf, zeroBoosts } from './state.ts';
+import { aliveActive, bench, effSpeed, entryOrder, heldItem, monKey, newScratch, NoCalcData, noHazards, onFieldKey, otherSide, outcomeOf, refreshStats, statsOf, zeroBoosts } from './state.ts';
 import type { BoostChange, StatusId } from './tables.ts';
 import {
   ABILITY_SETTERS, ANCHOR_ABILITIES, BIND_TURNS, BINDING_MOVES, CLEARS_STATS, TRAPPING_MOVES, EJECT_ITEMS, EXIT_ABILITIES, PHAZING_MOVES, FIXED_ABILITIES, GRAVITY_BANNED, HAZARD_ATTACKS, HAZARD_MOVES, HEAL_MOVES,
@@ -1326,7 +1326,7 @@ class TurnRunner {
     const helped = this.st.turn.helped[monKey(side, a.mon)] === true;
     // Sheer Force drops the move's added effects, and with them Life Orb's recoil (the calculator adds the power).
     const sheerForce = toID(actor.ability) === 'sheerforce' && info.secondaries;
-    const entry: Extract<LogEntry, { type: 'hit' }> = { type: 'hit', side, mon: a.mon, move: info.name, results: [] };
+    const entry: Extract<LogEntry, { type: 'hit' }> = { type: 'hit', side, mon: a.mon, move: info.name, category: info.category, results: [] };
     this.log.push(entry);
     let anyHit = false;
     let recoil = 0;
@@ -1391,6 +1391,11 @@ class TurnRunner {
       });
       if (told?.crit) result.crit = true;
       if (id === 'beatup') result.hits = hits;
+      // What the calculator was given, so a result can say when it ignores the item (KNOWN_ISSUES KI-8).
+      const attackerItem = heldItem(this.st, actor);
+      const targetItem = heldItem(this.st, target);
+      if (attackerItem) result.attackerItem = attackerItem;
+      if (targetItem) result.targetItem = targetItem;
       const rolls = hit.rolls;
       const min = Math.min(...rolls);
       const max = Math.max(...rolls);
@@ -1714,6 +1719,7 @@ export function simulateTurn(engine: CalcEngine, st: BattleState, node: FlowNode
     return { status: 'ready', log: runner.log, entry, end, state: st, field: runner.during ?? start, outcome: outcomeOf(st), order: runner.actionOrder(), ties: [...entryTies, ...runner.ties] };
   } catch (e) {
     if (e instanceof Incomplete) return { status: 'incomplete', missing: [e.message], field: start };
+    if (e instanceof NoCalcData) return { status: 'error', message: e.message, noCalc: e.species };
     return { status: 'error', message: e instanceof Error ? e.message : String(e) };
   }
 }

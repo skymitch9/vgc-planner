@@ -63,6 +63,9 @@ function nameAt(start: BattleState | null, side: Side, key: string): string {
   return formOf(start, side, key);
 }
 
+/** Whether the damage calculator has an item: results mark the hits where it ignores one (KNOWN_ISSUES KI-8). */
+const calcKnows = (item: string): boolean => simService.calcHasItem(item);
+
 /** `start`: the battle state this turn begins from (null when not known yet). */
 function nodeHTML(n: FlowNode, depth: number, sim: SimView, start: BattleState | null, picks: Record<Side, string[]>): string {
   const selected = store.ui.selectedNode === n.id;
@@ -95,8 +98,8 @@ function nodeHTML(n: FlowNode, depth: number, sim: SimView, start: BattleState |
     </div>
     ${n.actions.length ? `<div class="acts"><div class="col">${column('me')}</div><div class="col">${column('opp')}</div></div>` : '<div class="none">No actions yet</div>'}
     ${n.note ? `<div class="note" title="${esc(n.note)}">${esc(n.note)}</div>` : ''}
-    ${summaryHTML(n, sim, start, picks)}${fieldStripHTML(n, sim)}
-    ${open ? resultHTML(n, sim, start, picks) : ''}</div>`;
+    ${summaryHTML(n, sim, start, picks, calcKnows)}${fieldStripHTML(n, sim)}
+    ${open ? resultHTML(n, sim, start, picks, calcKnows) : ''}</div>`;
 }
 
 /**

@@ -169,6 +169,11 @@ ul.tree.rootlist:has(> .tree-item:only-child > .branch-tag)::before { content: "
 .tie-chip { font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--warn-soft, rgba(240, 180, 40, .18)); color: var(--warn, #b07a00); }
 .tie-note { font-size: 11px; color: var(--warn, #b07a00); margin: 2px 0 6px; }
 
+/* KNOWN_ISSUES KI-8: hits whose damage ignores an item the calculator lacks, and turns it has no data for. */
+.sum-gap { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 3px; }
+.gap-chip { font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--warn-soft, rgba(240, 180, 40, .18)); color: var(--warn, #b07a00); }
+.sum-msg.nocalc, .res-msg.nocalc { color: var(--warn, #b07a00); }
+
 /* ---------- named lines ---------- */
 /* A line's colour, set where the line starts and inherited by every later turn and connector below it. The
    win / loss / draw borders (.turn.win...) are more specific, so they still win over a line's colour. */
