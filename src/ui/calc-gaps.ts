@@ -30,6 +30,13 @@ export function ignoredItemsOptimizerNote(items: readonly string[]): string {
   return `<div class="warn spo-ignored">This result ignores ${esc(listOf(items))}: the damage calculator doesn't have ${one ? 'this item' : 'these items'} for Champions yet, so the spread was worked out as if ${one ? 'it were not' : 'they were not'} held. Don't trust it for ${one ? 'that item' : 'those items'}.</div>`;
 }
 
+/** The meta calc's notice: rows with these items (marked) are calculated as if the item weren't held. */
+export function ignoredItemsMetaNote(items: readonly string[]): string {
+  if (!items.length) return '';
+  const one = items.length === 1;
+  return `<div class="notice">Damage ignores ${esc(listOf(items))}: the damage calculator doesn't have ${one ? 'this item' : 'these items'} for Champions yet, so the marked rows are calculated as if ${one ? 'it were not' : 'they were not'} held.</div>`;
+}
+
 // ---- Per hit and per turn (the follow-up to the banner: review of PR #17, "is a banner enough?") ----------------
 
 /** How an ignored item moves a hit's damage: the calculator's number is too low, too high, or just not exact. */

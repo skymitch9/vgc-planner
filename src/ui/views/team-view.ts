@@ -27,6 +27,7 @@ import { attachPicker } from '../picker.ts';
 import { createPlanFrom } from '../actions.ts';
 import { openSpOptimizer } from '../sp-optimizer.ts';
 import { openSpeedTiers } from '../speed-tiers.ts';
+import { openMetaCalc } from '../meta-calc.ts';
 import { openTopBuilds } from '../top-builds.ts';
 import { boxEstimates, estimatedToast, openTopTeams, topTeamsButton } from '../top-teams.ts';
 import { NAV_BUTTON, renderNav } from './sidebar.ts';
@@ -452,6 +453,7 @@ export function renderTeamView(main: HTMLElement, team: Team): void {
         ${dex?.usage ? '<button class="btn sm" id="top-builds">★ Top builds</button>' : ''}
         ${dex ? '<button class="btn sm" id="top-teams">★ Top teams</button>' : ''}
         ${dex ? '<button class="btn sm" id="speed-tiers">Speed tiers</button>' : ''}
+        ${dex?.usage && mons.length ? '<button class="btn sm" id="meta-calc" title="One move against every Pokémon of the meta at once, with a KO ruler">Meta calc</button>' : ''}
         <div class="seg" role="tablist">
           <button class="seg-btn${mode === 'builder' ? ' on' : ''}" data-mode="builder" role="tab" ${dex && mons.length ? '' : `disabled title="${dex ? 'Add a Pokémon first' : 'Loading…'}"`}>Builder</button>
           <button class="seg-btn${mode === 'cards' ? ' on' : ''}" data-mode="cards" role="tab">Cards</button>
@@ -535,6 +537,7 @@ export function renderTeamView(main: HTMLElement, team: Team): void {
     });
   });
   qs('#speed-tiers', main)?.addEventListener('click', () => { if (dex) openSpeedTiers(dex, teamMons(team)); });
+  qs('#meta-calc', main)?.addEventListener('click', () => openMetaCalc(teamMons(team), view.slot, reg.id));
   qs('#top-teams', main)?.addEventListener('click', () => {
     if (!dex) return;
     openTopTeams(dex, [

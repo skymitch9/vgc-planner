@@ -10,7 +10,6 @@
  */
 import type { Dex } from './dex.ts';
 import { setFromUsage } from './dex.ts';
-import { STAT_LABEL } from './stats.ts';
 import { toID } from './strings.ts';
 import type { CalcEngine, MoveInfo } from './simulation/engine.ts';
 import type { MonState } from './simulation/state.ts';
@@ -280,9 +279,3 @@ export function sortRows(rows: readonly MetaRow[], key: SortKey, desc = false): 
 
 /** "Adamant · 32 HP / 32 Atk" style line for the meta set's spread, for the table. */
 export const spreadNote = (set: PokemonSet): string => [set.nature, set.evs].filter(Boolean).join(' · ');
-
-/** "Atk" / "SpA" / "Def": the stat a move's stage applies to, for the stage toggles' labels. */
-export const attackStatLabel = (info: Pick<MoveInfo, 'name' | 'category'>): string => {
-  const s = attackStat(info);
-  return s ? STAT_LABEL[s] : 'Atk';
-};
