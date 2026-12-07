@@ -219,6 +219,7 @@ select.input { padding-right: 4px; }
 .spo-chg.down { background: var(--bad-soft); color: var(--danger); }
 
 /* ---------- Meta calc dialog ---------- */
+.mc #mc-notes:empty { display: none; }
 .mc-table { display: grid; gap: 4px; }
 .mc-row { display: grid; grid-template-columns: 52px auto minmax(0, 1fr) 150px 150px minmax(0, 200px); align-items: center; gap: 8px; padding: 4px 10px; border: 1px solid var(--line-soft); border-radius: 10px; background: var(--bg); font-size: 13px; }
 .mc-row.mc-in { grid-template-columns: 52px auto minmax(0, 1fr) 120px 150px 150px minmax(0, 170px); }

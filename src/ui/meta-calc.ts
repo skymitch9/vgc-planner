@@ -67,8 +67,9 @@ export function openMetaCalc(team: readonly PokemonSet[], slot: number, reg: Reg
       <p id="mc-intro"></p>
       <div class="spo-row mt-s"><div class="seg" role="tablist">
         <button class="seg-btn on" data-mc-dir="out" role="tab">My Pokémon attacks the meta</button>
-        <button class="seg-btn" data-mc-dir="in" role="tab">The meta attacks my Pokémon</button></div></div>
-      <div class="spo-grid mt-s">
+        <button class="seg-btn" data-mc-dir="in" role="tab">The meta attacks my Pokémon</button></div></div></div>
+    <div class="modal-body">
+      <div class="spo-grid">
         <div><label class="lbl" for="mc-src">My Pokémon</label>
           <select id="mc-src" class="input">
             ${team.map((m, i) => `<option value="team:${i}"${state.source === `team:${i}` ? ' selected' : ''}>${esc(m.species)}${m.item ? ` @ ${esc(m.item)}` : ''}</option>`).join('')}
@@ -88,12 +89,12 @@ export function openMetaCalc(team: readonly PokemonSet[], slot: number, reg: Reg
       </div>
       <div data-mc-paste><label class="lbl" for="mc-paste">My Pokémon’s set (Showdown format)</label>
         <textarea id="mc-paste" class="paste spo-paste" placeholder="Paste one Pokémon, e.g.&#10;Garchomp @ Life Orb&#10;Ability: Rough Skin&#10;EVs: 2 HP / 32 Atk / 32 Spe&#10;Jolly Nature&#10;- Earthquake"></textarea></div>
-      <div class="spo-checks mt-s">
+      <div class="spo-checks">
         <label class="oc-check" title="A Pokémon holding its Mega Stone is calculated as its Mega"><input type="checkbox" id="mc-mega" checked> My Mega as Mega</label>
         ${FIELD_CHECKS.map(([key, label, title]) => `<label class="oc-check" title="${esc(title)}"><input type="checkbox" data-mc-field="${key}"${state.field[key] ? ' checked' : ''}> ${esc(label)}</label>`).join('')}
         <input class="input sm st-filter" id="mc-filter" type="search" placeholder="Filter by name" aria-label="Filter the meta by name">
-      </div></div>
-    <div class="modal-body"><div id="mc-notes"></div><div id="mc-table" class="mc-table" aria-live="polite"><p class="hint">Loading the calculator…</p></div></div>
+      </div>
+      <div id="mc-notes"></div><div id="mc-table" class="mc-table" aria-live="polite"><p class="hint">Loading the calculator…</p></div></div>
     <div class="modal-foot"><span class="mc-summary" id="mc-summary"></span><button class="btn" id="mc-close">Close</button></div></div>`;
   document.body.appendChild(overlay);
 
@@ -198,7 +199,9 @@ export function openMetaCalc(team: readonly PokemonSet[], slot: number, reg: Reg
         draw();
       } catch (e) {
         rows = [];
-        table.innerHTML = `<div class="warn">${esc(e instanceof Error ? e.message : String(e))}</div>`;
+        const text = e instanceof Error ? e.message : String(e);
+        const gap = /calculator's data/.test(text) ? ' The damage calculator doesn’t have Reg M-D’s newcomers yet (Heatran, Regidrago, Latias…); this works once it does.' : '';
+        table.innerHTML = `<div class="warn">${esc(text + gap)}</div>`;
         summaryEl.textContent = '';
       }
     }, (e: unknown) => {
