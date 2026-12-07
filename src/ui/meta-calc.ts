@@ -8,7 +8,7 @@ import type { Dex } from '../domain/dex.ts';
 import { toID } from '../domain/dex.ts';
 import type { MetaField, MetaRow, SortKey } from '../domain/meta-calc.ts';
 import {
-  META_SIZES, MAX_RULER_HITS, metaCalc, metaSets, metaThreats, rulerLabel, sortRows, spreadNote, summarize, summaryLine,
+  META_SIZES, MAX_RULER_HITS, leftOut, metaCalc, metaSets, metaThreats, rulerLabel, sortRows, spreadNote, summarize, summaryLine,
 } from '../domain/meta-calc.ts';
 import type { RegulationId } from '../domain/regulation.ts';
 import { REGULATIONS, REGULATION_IDS } from '../domain/regulation.ts';
@@ -17,7 +17,7 @@ import type { PokemonSet } from '../domain/types.ts';
 import { currentDex, loadDex } from '../infra/dex-loader.ts';
 import { simService } from '../state/instance.ts';
 import { MOVE_HEADER, moveOptions } from './builder-html.ts';
-import { ignoredItemsMetaNote } from './calc-gaps.ts';
+import { ignoredItems, ignoredItemsMetaNote } from './calc-gaps.ts';
 import { applyDynamicStyles, esc, must } from './dom.ts';
 import { monIcon } from './icons.ts';
 import { attachPicker } from './picker.ts';
@@ -52,7 +52,7 @@ export function openMetaCalc(team: readonly PokemonSet[], slot: number, reg: Reg
     move: '',
     size: META_SIZES[0] as number,
     asMega: true,
-    field: { spreadBothTargets: true } as MetaField,
+    field: { spreadBothTargets: true, ownField: true } as MetaField,
     sort: 'ruler' as SortKey,
     desc: false,
     query: '',
@@ -82,15 +82,17 @@ export function openMetaCalc(team: readonly PokemonSet[], slot: number, reg: Reg
           ${META_SIZES.map((n) => `<option value="${n}"${n === state.size ? ' selected' : ''}>Top ${n}</option>`).join('')}</select></div>
         <div><label class="lbl" for="mc-weather">Weather</label><select id="mc-weather" class="input"><option value="">None</option>${WEATHERS.map((w) => `<option>${w}</option>`).join('')}</select></div>
         <div><label class="lbl" for="mc-terrain">Terrain</label><select id="mc-terrain" class="input"><option value="">None</option>${TERRAINS.map((t) => `<option>${t}</option>`).join('')}</select></div>
-        <div><label class="lbl" for="mc-atk-stage" title="Intimidate on a physical attacker is −1">Attacker’s stage <span class="hint">(Intimidate −1)</span></label><select id="mc-atk-stage" class="input">
+        <div><label class="lbl" for="mc-atk-stage" title="On the stat the attack uses (Atk, SpA; Def for Body Press)">Attacker’s stage</label><select id="mc-atk-stage" class="input">
           ${STAGES.map((n) => `<option value="${n}"${n === 0 ? ' selected' : ''}>${stageText(n)}</option>`).join('')}</select></div>
-        <div><label class="lbl" for="mc-def-stage">Defender’s stage</label><select id="mc-def-stage" class="input">
+        <div><label class="lbl" for="mc-def-stage" title="On the stat the attack hits (Def or SpD)">Defender’s stage</label><select id="mc-def-stage" class="input">
           ${STAGES.map((n) => `<option value="${n}"${n === 0 ? ' selected' : ''}>${stageText(n)}</option>`).join('')}</select></div>
       </div>
       <div data-mc-paste><label class="lbl" for="mc-paste">My Pokémon’s set (Showdown format)</label>
         <textarea id="mc-paste" class="paste spo-paste" placeholder="Paste one Pokémon, e.g.&#10;Garchomp @ Life Orb&#10;Ability: Rough Skin&#10;EVs: 2 HP / 32 Atk / 32 Spe&#10;Jolly Nature&#10;- Earthquake"></textarea></div>
       <div class="spo-checks">
         <label class="oc-check" title="A Pokémon holding its Mega Stone is calculated as its Mega"><input type="checkbox" id="mc-mega" checked> My Mega as Mega</label>
+        <label class="oc-check" title="With Weather / Terrain on None, a meta Pokémon's Drought, Drizzle, Sand Stream, Snow Warning or Surge sets it (a Mega's ability counts), else my Pokémon's"><input type="checkbox" data-mc-field="ownField" checked> Their own weather / terrain</label>
+        <label class="oc-check" title="The attacker is at −1 Atk: only moves that use Attack lose power"><input type="checkbox" data-mc-field="intimidate"> Intimidate on the attacker</label>
         ${FIELD_CHECKS.map(([key, label, title]) => `<label class="oc-check" title="${esc(title)}"><input type="checkbox" data-mc-field="${key}"${state.field[key] ? ' checked' : ''}> ${esc(label)}</label>`).join('')}
         <input class="input sm st-filter" id="mc-filter" type="search" placeholder="Filter by name" aria-label="Filter the meta by name">
       </div>
@@ -152,7 +154,7 @@ export function openMetaCalc(team: readonly PokemonSet[], slot: number, reg: Reg
     const shown = sortRows(rows, state.sort, state.desc).filter((r) => !q || toID(r.name).includes(q));
     const known = (item: string): boolean => simService.calcHasItem(item);
     const me = mine();
-    const ignored = [...new Set([...(typeof me === 'string' ? [] : [me]), ...rows.map((r) => r.set)].map((s) => s.item.trim()).filter((i) => i && !known(i)))];
+    const ignored = ignoredItems([...(typeof me === 'string' ? [] : [me]), ...rows.map((r) => r.set)], known);
     notes.innerHTML = ignoredItemsMetaNote(ignored);
     const inDir = state.dir === 'in';
     table.innerHTML = `<div class="mc-row mc-head${inDir ? ' mc-in' : ''}">${head('usage', 'Usage', 'mc-use')}<span></span>${head('name', inDir ? 'Attacker' : 'Defender', 'mc-name')}${inDir ? '<span class="mc-move hint">Best move</span>' : ''}${head('damage', 'Damage', 'mc-dmg')}${head('ruler', 'KO ruler', 'mc-ruler')}<span class="mc-spread hint">Its build</span></div>`
@@ -167,7 +169,7 @@ export function openMetaCalc(team: readonly PokemonSet[], slot: number, reg: Reg
           <span class="mc-name"><b>${esc(r.name)}</b>${r.set.item ? ` <span class="hint">@ ${esc(r.set.item)}</span>` : ''}${bad}</span>
           ${inDir ? `<span class="mc-move">${esc(r.move || '—')}</span>` : ''}
           ${r.error
-            ? `<span class="mc-dmg mc-err" title="${esc(r.error)}">no calc data</span><span class="mc-ruler mc-none">—</span>`
+            ? `<span class="mc-dmg mc-err" title="${esc(r.error)}">${r.statusOnly ? 'status moves only' : 'no calc data'}</span><span class="mc-ruler mc-none">—</span>`
             : `<span class="mc-dmg"><span class="mc-pct">${r.pct[0]}–${r.pct[1]}%</span><span class="mc-bar" aria-hidden="true"><span class="mc-lo" data-w="${lo}"></span><span class="mc-hi" data-w="${Math.max(0, hi - lo)}"></span></span></span>
               <span class="mc-ruler ${rulerClass(r)}"><b>${esc(k ? rulerLabel(k) : '—')}</b>${sure ? ` <span class="hint">${esc(sure)}</span>` : ''}${k?.endured ? ` <span class="chip st-tag" title="Holds on at 1 HP to the first hit">${esc(k.endured)}</span>` : ''}</span>`}
           <span class="mc-spread hint" title="${esc([r.set.ability, ...r.set.moves].filter(Boolean).join(' · '))}">${esc(spreadNote(r.set))}</span></div>`;
@@ -178,7 +180,7 @@ export function openMetaCalc(team: readonly PokemonSet[], slot: number, reg: Reg
     summaryEl.textContent = rows.length
       ? (state.dir === 'out'
         ? `${who} ${state.move}: ${summaryLine(s)}`
-        : `Into ${who}: ${s.ohko} of ${s.n} meta sets OHKO it (+${s.ohkoChance} more on a roll), ${s.twohko} 2HKO it`)
+        : `Into ${who}: ${s.ohko} of ${s.n} meta sets OHKO it${s.ohkoChance ? ` (+${s.ohkoChance} more on a roll)` : ''}, ${s.twohko} 2HKO it${leftOut(s)}`)
       : '';
   };
 

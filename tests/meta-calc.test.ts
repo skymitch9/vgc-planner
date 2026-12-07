@@ -193,3 +193,55 @@ test('metaThreats: each meta Pokémon\'s best move into my Pokémon', () => {
   }
   assert.ok(mence.set.moves.includes(mence.move));
 });
+
+test('own weather / terrain: Rillaboom\'s Grassy Surge halves Earthquake; Mega Charizard Y\'s Drought powers its Fire moves', () => {
+  const meta = metaSets(dex, 30);
+  const rilla = meta.filter((m) => m.name === 'Rillaboom');
+  assert.equal(rilla[0]!.set.ability, 'Grassy Surge');
+  const plain = metaCalc(engine, { attacker: CHOMP, move: 'Earthquake', defenders: rilla })[0]!.pct[1];
+  const own = metaCalc(engine, { attacker: CHOMP, move: 'Earthquake', defenders: rilla, field: { ownField: true } })[0]!.pct[1];
+  assert.ok(own < plain * 0.6, `${own} vs ${plain}`);
+  // A weather or terrain picked by hand wins over the abilities.
+  const picked = metaCalc(engine, { attacker: CHOMP, move: 'Earthquake', defenders: rilla, field: { ownField: true, terrain: 'Psychic' } })[0]!.pct[1];
+  assert.equal(picked, plain);
+  const zard = meta.filter((m) => m.name === 'Charizard-Mega-Y');
+  const fire = zard[0]!.set.moves.find((m) => engine.moveInfo(m).type === 'Fire')!;
+  const into = (ownField: boolean): number => metaCalc(engine, { attacker: zard[0]!.set, move: fire, defenders: [{ key: 'me', name: 'Garchomp', usage: 0, mega: false, set: CHOMP }], field: { ownField } })[0]!.pct[1];
+  assert.ok(into(true) > into(false), 'Drought (the Mega\'s ability) sets sun');
+});
+
+test('Intimidate lowers only Attack-based moves', () => {
+  const incin = metaSets(dex, 10).filter((m) => m.name === 'Incineroar');
+  const floette = set('Floette-Eternal @ Floettite\nAbility: Flower Veil\nEVs: 2 HP / 32 SpA / 32 Spe\nTimid Nature\n- Moonblast');
+  const pct = (attacker: PokemonSet, move: string, intimidate: boolean): number => metaCalc(engine, { attacker, move, defenders: incin, field: { intimidate } })[0]!.pct[1];
+  assert.ok(pct(CHOMP, 'Dragon Claw', true) < pct(CHOMP, 'Dragon Claw', false));
+  assert.equal(pct(floette, 'Moonblast', true), pct(floette, 'Moonblast', false));
+});
+
+test('summarize counts guaranteed OHKOs, OHKO chances, sure 2HKOs, immune and skipped rows', () => {
+  const row = (ruler: MetaRow['ruler']): MetaRow => ({ key: String(Math.random()), name: 'x', usage: 1, set: CHOMP, move: 'm', pct: [0, 0], ruler });
+  const rows = [
+    row({ hits: 1, chance: 1, sure: 1, immune: false }),
+    row({ hits: 1, chance: 1, sure: 1, immune: false }),
+    row({ hits: 1, chance: 0.3, sure: 2, immune: false }),
+    row({ hits: 2, chance: 1, sure: 2, immune: false }),
+    row({ hits: 2, chance: 0.5, sure: 3, immune: false }),
+    row({ hits: null, chance: 0, sure: null, immune: true }),
+    row(null),
+  ];
+  rows.push({ ...row(null), statusOnly: true });
+  assert.deepEqual(summarize(rows), { n: 6, skipped: 1, statusOnly: 1, ohko: 2, ohkoChance: 1, twohko: 2, immune: 1 });
+  assert.equal(summaryLine(summarize(rows)), "OHKOs 2 of 6 meta sets (+1 more on a roll), 2HKOs 2; 1 not affected; 1 left out (not in the calculator's data); 1 only uses status moves");
+});
+
+test('every usage entry (all 150) can be calculated, both ways', () => {
+  const meta = metaSets(dex, 1000);
+  assert.equal(meta.length, dex.usage!.mons.length);
+  const out = metaCalc(engine, { attacker: CHOMP, move: 'Dragon Claw', defenders: meta, field: { ownField: true } });
+  assert.deepEqual(out.filter((r) => r.error).map((r) => `${r.name}: ${r.error}`), []);
+  const back = metaThreats(engine, { defender: CHOMP, attackers: meta, field: { ownField: true } });
+  assert.deepEqual(back.filter((r) => r.error && !r.statusOnly).map((r) => `${r.name}: ${r.error}`), []);
+  // Two common sets carry only status moves; they are named as such, not as missing calc data.
+  assert.deepEqual(back.filter((r) => r.statusOnly).map((r) => r.name).sort(), ['Audino', 'Sableye']);
+  assert.equal(summarize(back).statusOnly, 2);
+});

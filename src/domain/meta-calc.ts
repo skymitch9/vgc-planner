@@ -13,14 +13,14 @@ import { setFromUsage } from './dex.ts';
 import { toID } from './strings.ts';
 import type { CalcEngine, MoveInfo } from './simulation/engine.ts';
 import type { MonState } from './simulation/state.ts';
-import { MOLD_BREAKERS } from './simulation/tables.ts';
+import { ENTRY_TERRAIN, ENTRY_WEATHER, MOLD_BREAKERS } from './simulation/tables.ts';
 import type { OptimizerField } from './sp-optimizer.ts';
 import { attackStat, defenceStat, fieldOptions, koChanceN, monFor } from './sp-optimizer.ts';
 import type { BoostKey, PokemonSet } from './types.ts';
 
 /** The ruler counts up to this many hits; anything slower is "5HKO+". */
 export const MAX_RULER_HITS = 4;
-/** Top-N choices for the meta; the middle one is the default. */
+/** Top-N choices for the meta; the first is the default. */
 export const META_SIZES = [30, 60, 100] as const;
 
 export interface MetaSet {
@@ -48,6 +48,13 @@ export interface MetaField extends OptimizerField {
   attackStage?: number;
   /** Stage on the stat the attack hits (Def or SpD), −6…+6. */
   defenceStage?: number;
+  /** The attacker was Intimidated: −1 Atk, on top of `attackStage`, for moves that use Atk. */
+  intimidate?: boolean;
+  /**
+   * With no weather / terrain picked, the meta Pokémon's own weather or terrain ability sets it (Drought, Drizzle,
+   * Grassy Surge…; a Mega's ability counts), else my Pokémon's. Off: the field is exactly what was picked.
+   */
+  ownField?: boolean;
 }
 
 export interface Ruler {
@@ -129,6 +136,8 @@ export interface MetaRow {
   ruler: Ruler | null;
   /** Why there is no result ("isn't in the calculator's data"); such rows are left out of the summary. */
   error?: string;
+  /** Reverse direction: the meta set has only status moves (Sableye, Audino), so it can't damage at all. */
+  statusOnly?: boolean;
 }
 
 const pctOf = (n: number, hp: number): number => Math.round((n / hp) * 1000) / 10;
@@ -138,9 +147,21 @@ function staged(mon: MonState, stat: BoostKey | null, stage: number | undefined)
   mon.boosts[stat] = Math.max(-6, Math.min(6, Math.trunc(stage)));
 }
 
+/**
+ * The field for one pair: what was picked, else (with `ownField`) the weather / terrain the meta Pokémon's ability
+ * sets on entry, else my Pokémon's.
+ */
+export function pairField(field: MetaField, meta: MonState, mine: MonState): MetaField {
+  if (!field.ownField) return field;
+  const weather = field.weather ?? ENTRY_WEATHER[toID(meta.ability)] ?? ENTRY_WEATHER[toID(mine.ability)];
+  const terrain = field.terrain ?? ENTRY_TERRAIN[toID(meta.ability)] ?? ENTRY_TERRAIN[toID(mine.ability)];
+  return { ...field, ...(weather ? { weather } : {}), ...(terrain ? { terrain } : {}) };
+}
+
 /** One attack: rolls, % range and ruler, with the stages and Focus Sash / Sturdy applied. */
 function hit(engine: CalcEngine, att: MonState, def: MonState, info: MoveInfo, field: MetaField): Pick<MetaRow, 'pct' | 'ruler'> {
-  staged(att, attackStat(info), field.attackStage);
+  const stat = attackStat(info);
+  staged(att, stat, (field.attackStage ?? 0) + (field.intimidate && stat === 'atk' ? -1 : 0));
   staged(def, defenceStat(info), field.defenceStage);
   const rolls = engine.damage(att, def, info.name, fieldOptions(info, field)).rolls;
   const hp = def.stats!.hp;
@@ -177,7 +198,9 @@ export function metaCalc(engine: CalcEngine, q: MetaCalcQuery): MetaRow[] {
   return q.defenders.map((d) => {
     const base = { key: d.key, name: d.name, usage: d.usage, set: d.set, move: info.name };
     try {
-      return { ...base, ...hit(engine, monFor(engine, q.attacker, q.asMega ?? true), monFor(engine, d.set, d.mega), info, field) };
+      const att = monFor(engine, q.attacker, q.asMega ?? true);
+      const def = monFor(engine, d.set, d.mega);
+      return { ...base, ...hit(engine, att, def, info, pairField(field, def, att)) };
     } catch (e) {
       return { ...base, pct: [0, 0] as [number, number], ruler: null, error: message(e) };
     }
@@ -203,18 +226,24 @@ export function metaThreats(engine: CalcEngine, q: MetaThreatQuery): MetaRow[] {
     const base = { key: a.key, name: a.name, usage: a.usage, set: a.set };
     let best: MetaRow | null = null;
     let lastError = '';
+    let damaging = 0;
     for (const move of a.set.moves) {
       const info = engine.moveInfo(move);
       if (!info.exists || info.category === 'Status') continue;
+      damaging++;
       try {
-        const r = hit(engine, monFor(engine, a.set, a.mega), monFor(engine, q.defender, q.asMega ?? true), info, field);
+        const att = monFor(engine, a.set, a.mega);
+        const def = monFor(engine, q.defender, q.asMega ?? true);
+        const r = hit(engine, att, def, info, pairField(field, att, def));
         const row: MetaRow = { ...base, move: info.name, ...r };
         if (!best || rulerOrder(row.ruler, row.pct[1]) < rulerOrder(best.ruler, best.pct[1])) best = row;
       } catch (e) {
         lastError = message(e);
       }
     }
-    return best ?? { ...base, move: '', pct: [0, 0], ruler: null, error: lastError || 'No damaging move the calculator knows.' };
+    if (best) return best;
+    if (!damaging) return { ...base, move: '', pct: [0, 0], ruler: null, error: 'Only status moves: it deals no damage.', statusOnly: true };
+    return { ...base, move: '', pct: [0, 0], ruler: null, error: lastError };
   });
 }
 
@@ -223,6 +252,8 @@ export interface MetaSummary {
   n: number;
   /** Rows without one (the calculator lacks the Pokémon). */
   skipped: number;
+  /** Meta sets with only status moves (reverse direction): no damage, left out of `n`. */
+  statusOnly: number;
   /** KO on every roll in one hit. */
   ohko: number;
   /** A chance to KO in one hit, but not every roll. */
@@ -234,8 +265,9 @@ export interface MetaSummary {
 }
 
 export function summarize(rows: readonly MetaRow[]): MetaSummary {
-  const s: MetaSummary = { n: 0, skipped: 0, ohko: 0, ohkoChance: 0, twohko: 0, immune: 0 };
+  const s: MetaSummary = { n: 0, skipped: 0, statusOnly: 0, ohko: 0, ohkoChance: 0, twohko: 0, immune: 0 };
   for (const r of rows) {
+    if (r.statusOnly) { s.statusOnly++; continue; }
     if (!r.ruler) { s.skipped++; continue; }
     s.n++;
     if (r.ruler.immune) s.immune++;
@@ -252,8 +284,13 @@ export function summarize(rows: readonly MetaRow[]): MetaSummary {
 export function summaryLine(s: MetaSummary, noun = 'meta sets'): string {
   const chance = s.ohkoChance ? ` (+${s.ohkoChance} more on a roll)` : '';
   const immune = s.immune ? `; ${s.immune} not affected` : '';
-  const skipped = s.skipped ? `; ${s.skipped} left out (not in the calculator's data)` : '';
-  return `OHKOs ${s.ohko} of ${s.n} ${noun}${chance}, 2HKOs ${s.twohko}${immune}${skipped}`;
+  return `OHKOs ${s.ohko} of ${s.n} ${noun}${chance}, 2HKOs ${s.twohko}${immune}${leftOut(s)}`;
+}
+
+/** "; 2 left out (not in the calculator's data); 1 only uses status moves", or ''. */
+export function leftOut(s: MetaSummary): string {
+  return (s.skipped ? `; ${s.skipped} left out (not in the calculator's data)` : '')
+    + (s.statusOnly ? `; ${s.statusOnly} only ${s.statusOnly === 1 ? 'uses' : 'use'} status moves` : '');
 }
 
 export type SortKey = 'usage' | 'name' | 'damage' | 'ruler';
