@@ -100,6 +100,8 @@
 
 ## Active
 
+- **2026-12-07 — OWNER (in the vgc-meta session): "Get wisp features"** (idea 3 of vgc-meta `docs/info/WISP.md`): the meta calc, one attack against every meta set with a KO ruler, plus the reverse. **PR #19 https://github.com/skymitch9/vgc-planner/pull/19, OPEN, not merged, not deployed** (opus agent, 265k tokens; worktree `../vgc-planner-wt-metacalc`, branch `feat/meta-calc`). A dialog: open a team, click **Meta calc** beside Speed tiers. Tests 389 → 405, typecheck and lint clean, build ok; checked in a browser on a separate dev port. Meta sets = the regulation's usage top 30/60/100 (for M-D, M-C usage stands in, KI-7; M-D newcomers such as Heatran are missing from the calculator, KI-8). NOT verified: e2e (times out on main, KI-1), phone width, an outside calculator. Next: owner merge (the conductor's merges are refused by the permission check), then deploy per `docs/access/DOCKER.md`, then `git worktree remove ../vgc-planner-wt-metacalc`.
+
 - The owner's Bo1 / "higher score than DragonFox" asks — entries from 2026-10-17 22:30 at the bottom; finalist sims running.
 - Owner's choice, not asked as a decision yet: Ice Beam or Icy Wind on the improved DragonFox's Milotic (09:45 entry).
 - (2026-10-18: the 2026-10-11 tiers run finished long ago and the one-Mega bring rule shipped — vgc-meta DONE 2026-10-12, now `--mega-rule one` on every run — so both pointers were dropped here; their entries below were not re-read.)
