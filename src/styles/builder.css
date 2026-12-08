@@ -217,3 +217,32 @@ select.input { padding-right: 4px; }
 .spo-chg { display: inline-block; padding: 1px 7px; border-radius: 6px; background: var(--line-soft); font-weight: 600; font-variant-numeric: tabular-nums; }
 .spo-chg.up { background: var(--ok-soft); color: var(--ok); }
 .spo-chg.down { background: var(--bad-soft); color: var(--danger); }
+
+/* ---------- Meta calc dialog ---------- */
+.mc #mc-notes:empty { display: none; }
+.mc-table { display: grid; gap: 4px; }
+.mc-row { display: grid; grid-template-columns: 52px auto minmax(0, 1fr) 150px 150px minmax(0, 200px); align-items: center; gap: 8px; padding: 4px 10px; border: 1px solid var(--line-soft); border-radius: 10px; background: var(--bg); font-size: 13px; }
+.mc-row.mc-in { grid-template-columns: 52px auto minmax(0, 1fr) 120px 150px 150px minmax(0, 170px); }
+.mc-head { border-color: transparent; padding-block: 0; font-size: 11.5px; position: sticky; top: 0; z-index: 1; background: var(--panel); }
+.mc-sort { border: 0; background: none; padding: 2px 0; font: inherit; font-weight: 600; color: var(--ink-2); cursor: pointer; text-align: left; }
+.mc-sort.on { color: var(--me); }
+.mc-use { font-variant-numeric: tabular-nums; font-size: 12px; text-align: right; }
+.mc-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mc-move { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mc-dmg { display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+.mc-bar { position: relative; display: flex; height: 5px; border-radius: 3px; background: var(--line-soft); overflow: hidden; }
+.mc-lo { background: var(--ink-2); opacity: .55; }
+.mc-hi { background: var(--ink-2); opacity: .25; }
+.mc-ruler { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mc-ruler.mc-ohko b { color: var(--ok); }
+.mc-ruler.mc-chance b { color: var(--warn); }
+.mc-ruler.mc-2hko b { color: var(--me); }
+.mc-ruler.mc-slow b, .mc-ruler.mc-none b { color: var(--ink-2); }
+.mc-ruler.mc-immune b { color: var(--danger); }
+.mc-err { color: var(--warn); font-size: 12px; }
+.mc-spread { font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mc-summary { margin-right: auto; font-size: 13px; font-weight: 600; }
+@media (max-width: 720px) {
+  .mc-row, .mc-row.mc-in { grid-template-columns: 40px auto minmax(0, 1fr) 96px 104px; gap: 6px; padding-inline: 6px; }
+  .mc-spread, .mc-move { display: none; }
+}

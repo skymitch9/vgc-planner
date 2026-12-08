@@ -123,7 +123,8 @@ export function fieldOptions(info: MoveInfo, field: OptimizerField = {}): FieldO
   };
 }
 
-function monFor(engine: CalcEngine, set: PokemonSet, asMega: boolean): MonState {
+/** A Pokémon at full HP as the calculator sees it; a Mega Stone holder as its Mega when `asMega`. Throws when the calculator lacks it. */
+export function monFor(engine: CalcEngine, set: PokemonSet, asMega: boolean): MonState {
   const mon = newMonState(engine, set);
   if (!mon.stats) throw new Error(`${set.species || 'That Pokémon'} isn't in the calculator's data.`);
   if (asMega && mon.megaForm) {
@@ -158,11 +159,31 @@ function pick(rolls: readonly number[], choice: RollChoice): number {
 
 /** Chance that `hits` uses (each with its own roll) deal at least `hp`. */
 export function koChance(rolls: readonly number[], hp: number, hits: Hits): number {
-  if (!rolls.length) return 0;
-  if (hits === 1) return rolls.filter((r) => r >= hp).length / rolls.length;
-  let n = 0;
-  for (const a of rolls) for (const b of rolls) if (a + b >= hp) n++;
-  return n / (rolls.length * rolls.length);
+  return koChanceN(rolls, hp, hits);
+}
+
+/**
+ * Chance that `hits` uses of a move, each with its own equally likely roll, deal at least `hp` in total. Exact: the
+ * rolls' distribution is convolved `hits` times, with every total at or past `hp` counted as `hp` (so the table never
+ * grows past hp + 1 entries). `firstCap` caps the first hit's damage (Focus Sash or Sturdy at full HP leave 1 HP:
+ * pass hp - 1). Used by the optimizer (1 or 2 hits) and the meta calc's KO ruler (up to 4).
+ */
+export function koChanceN(rolls: readonly number[], hp: number, hits: number, firstCap = Infinity): number {
+  if (!rolls.length || hits < 1) return 0;
+  if (hp <= 0) return 1;
+  const step = (dist: Map<number, number>, cap: number): Map<number, number> => {
+    const next = new Map<number, number>();
+    for (const [sum, n] of dist) {
+      for (const r of rolls) {
+        const t = Math.min(hp, sum + Math.max(0, Math.min(r, cap)));
+        next.set(t, (next.get(t) ?? 0) + n);
+      }
+    }
+    return next;
+  };
+  let dist = step(new Map([[0, 1]]), firstCap);
+  for (let i = 1; i < hits; i++) dist = step(dist, Infinity);
+  return (dist.get(hp) ?? 0) / rolls.length ** hits;
 }
 
 const total = (sp: StatTable): number => STAT_KEYS.reduce((s, k) => s + sp[k], 0);

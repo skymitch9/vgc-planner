@@ -23,9 +23,10 @@ type Mode = 'ko' | 'survive';
 
 interface PlanTarget { label: string; set: PokemonSet }
 
-const WEATHERS = ['Sun', 'Rain', 'Sand', 'Snow'] as const;
-const TERRAINS = ['Electric', 'Grassy', 'Psychic', 'Misty'] as const;
-const FIELD_CHECKS: readonly [keyof OptimizerField, string, string][] = [
+/** Shared with the meta calc, so both offer the same field toggles. */
+export const WEATHERS = ['Sun', 'Rain', 'Sand', 'Snow'] as const;
+export const TERRAINS = ['Electric', 'Grassy', 'Psychic', 'Misty'] as const;
+export const FIELD_CHECKS: readonly [keyof OptimizerField, string, string][] = [
   ['spreadBothTargets', 'Spread moves hit both foes', 'A move that hits several Pokémon does 0.75× when it hits two'],
   ['helpingHand', 'Helping Hand', 'The attacker is boosted by Helping Hand'],
   ['reflect', 'Reflect', 'On the defender’s side'],
@@ -34,7 +35,7 @@ const FIELD_CHECKS: readonly [keyof OptimizerField, string, string][] = [
   ['friendGuard', 'Friend Guard', 'The defender’s partner has Friend Guard'],
 ];
 
-const damaging = (dex: Dex, moves: readonly string[]): string[] => moves.filter((m) => {
+export const damaging = (dex: Dex, moves: readonly string[]): string[] => moves.filter((m) => {
   const info = dex.move(m);
   return info ? info.category !== 'Status' : false;
 });
