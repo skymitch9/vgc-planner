@@ -26,7 +26,7 @@ import { PASTE_LINK_HINT } from '../paste-links.ts';
 import { attachPicker } from '../picker.ts';
 import { createPlanFrom } from '../actions.ts';
 import { openSpOptimizer } from '../sp-optimizer.ts';
-import { openSpeedTiers } from '../speed-tiers.ts';
+import { mountSpeedPanel, openSpeedTiers } from '../speed-tiers.ts';
 import { openMetaCalc } from '../meta-calc.ts';
 import { openTopBuilds } from '../top-builds.ts';
 import { mateTitle, usageCreditHTML, usagePhrase } from '../usage-source.ts';
@@ -53,8 +53,10 @@ type Mode = 'builder' | 'cards';
 const view: {
   teamId: string | null; editing: number | null; pasteOpen: boolean; savedAt: number; undo: Snapshot[];
   slot: number; mode: Mode; estimated: Set<string>;
+  /** The inline Speed section is open (it stays open or closed across teams and redraws). */
+  speedOpen: boolean;
 } = {
-  teamId: null, editing: null, pasteOpen: false, savedAt: 0, undo: [], slot: 0, mode: 'builder', estimated: new Set<string>(),
+  teamId: null, editing: null, pasteOpen: false, savedAt: 0, undo: [], slot: 0, mode: 'builder', estimated: new Set<string>(), speedOpen: true,
 };
 const UNDO_LIMIT = 30;
 
@@ -478,6 +480,10 @@ export function renderTeamView(main: HTMLElement, team: Team): void {
         <textarea class="paste" id="team-paste" data-team-paste placeholder="Paste your team in Showdown format, ${PASTE_LINK_HINT}">${esc(team.paste)}</textarea>
         ${topTeamsButton('#team-paste')}</div>` : ''}
     </div>
+    ${dex && mons.length ? `<div class="section" id="speed-section"><div class="section-head"><h3>Speed</h3>
+        <span class="hint">Your team and the ${esc(dex.label)} meta in turn order</span><span class="spacer"></span>
+        <button class="btn sm ghost" id="speed-toggle" aria-expanded="${view.speedOpen}" aria-controls="speed-panel">${view.speedOpen ? 'Hide' : 'Show'}</button></div>
+      <div id="speed-panel"${view.speedOpen ? '' : ' hidden'}></div></div>` : ''}
     <div class="section"><div class="section-head"><h3>Gameplans</h3>
       <button class="btn primary sm" data-act="new-plan" data-team="${esc(team.id)}"${mons.length ? '' : ' disabled title="Add your Pokémon first"'}>New gameplan</button></div>
       ${team.plans.length ? `<div class="plan-list">${team.plans.map((p) => {
@@ -538,7 +544,10 @@ export function renderTeamView(main: HTMLElement, team: Team): void {
       toast(replace !== null ? `${built.species} replaced slot ${replace + 1}` : `${built.species} added`);
     });
   });
-  qs('#speed-tiers', main)?.addEventListener('click', () => { if (dex) openSpeedTiers(dex, teamMons(team)); });
+  qs('#speed-tiers', main)?.addEventListener('click', () => { if (dex) openSpeedTiers(dex, teamMons(team), () => { if (store.team?.id === team.id && !store.plan) redrawKeepingFocus(); }); });
+  const speedPanel = qs('#speed-panel', main);
+  if (speedPanel && dex && view.speedOpen) mountSpeedPanel(speedPanel, dex, mons);
+  qs('#speed-toggle', main)?.addEventListener('click', () => { view.speedOpen = !view.speedOpen; redrawKeepingFocus(); });
   qs('#meta-calc', main)?.addEventListener('click', () => openMetaCalc(teamMons(team), view.slot, reg.id));
   qs('#top-teams', main)?.addEventListener('click', () => {
     if (!dex) return;
