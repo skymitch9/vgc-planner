@@ -28,7 +28,7 @@ Not modelled between hits (so a ruler past one hit can be off: recovery makes it
 
 `metaSets(dex, N)` in `src/domain/meta-calc.ts`: the regulation's `Dex` usage stats, top N by usage (`dex.usage.mons`, Smogon order), each built with `setFromUsage` (top item or Mega Stone, the ability its base form can have, the four most used legal moves, the **most common spread**). A Mega usage entry (e.g. "Salamence-Mega") is calced as the Mega; others as their base form. This is the same source as Top builds and the Speed tiers meta list.
 
-⚠️ **For Reg M-D this is Reg M-C's usage (Smogon 2026-09, 150 Pokémon), standing in (KNOWN_ISSUES KI-7)**, and the dialog says so. So the 26 Pokémon M-D added (Heatran, Regidrago, Latias…) are not in the meta. When `usage-md.json` exists (KI-7 "What would change it"), the dialog uses it with no change here.
+**For Reg M-D (since PR #20, deployed 2026-12-15) this is `usage-md.json`**: a rank-based snapshot of Pokémon Champions Battle Data's ladder ranking, credited in the dialog, with Heatran, Regidrago, Latias and the other M-D newcomers in the meta; ranks, not percentages (KNOWN_ISSUES KI-9). Until 2026-12-15 it was Reg M-C's Smogon usage standing in (the old KI-7, now in DONE.md).
 
 The vgc-meta team feed (real tournament teams) is NOT used: it is network-only and reachable only where the feed is served (KI-2). A feed-based meta would be a second source; this one needs no server.
 

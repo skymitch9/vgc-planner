@@ -2,6 +2,20 @@
 
 > Audience: future Claude sessions and the owner. Status: TRACKED. Last verified: 2026-10-18 ~10:00 Phoenix (the newest block, moved verbatim). Before that, 2026-10-11 ~18:00 Phoenix — the next block was moved from TODO.md verbatim in this session after reading each entry's body against the repos (`git log`, `gh pr list`, the running processes, the feed); the older entries below it were not re-verified (archive: never edited). APPEND ONLY, newest first.
 
+## 2026-12-15 15:32 Phoenix — KI-7 resolved: Reg M-D has its own usage (planner PR #20 merged e3e552f, deployed on docker1)
+
+Moved whole from KNOWN_ISSUES.md:
+
+### KI-7 · Reg M-D shows Reg M-C usage stats, as a stand-in (since 2026-12-03, PR feat/reg-md)
+
+- **Symptom:** for an M-D team, Top builds, "Load top set", Common teammates, the Builder's "most used first" ordering and the Speed tiers meta list all come from `src/data/usage-mc.json` (Smogon, Reg M-C, 2026-09). The 26 Pokémon M-D added (Regidrago, Latias, Heatran, Dondozo…) have no usage entry, so they never appear in Top builds and their editor says "No usage data for this Pokémon".
+- **Status:** ACCEPTED. Labelled in the UI: a line under the M-D team's Team heading, and the Top builds / Speed tiers dialogs say the stats are M-C's, standing in.
+- **Why tolerated:** Smogon has no M-D usage stats yet (the regulation is new; the first monthly file is expected in January 2027). M-C usage is the closest real data; showing nothing would remove Top builds for M-D entirely.
+- **What would change it:** Smogon publishing a `gen9championsvgc2026regmd` month. Then teach `scripts/fetch-usage.mjs` a `--reg md` (it is M-C only today), write `src/data/usage-md.json`, add it to `USAGE` in `src/infra/dex-loader.ts` and drop `usageFrom` from Reg M-D in `src/domain/regulation.ts`. ⚠️ Regenerating `usage-mc.json` also moves KI-6.
+- **2026-12-15: RESOLVED on branch `feat/speed-panel` ([PR #20](https://github.com/skymitch9/vgc-planner/pull/20), NOT merged, NOT deployed).** Not from Smogon: `scripts/fetch-usage-md.mjs` (`npm run usage:md`) writes `src/data/usage-md.json` from Pokémon Champions Battle Data's API (one dated snapshot, attributed in the UI, as their API rules allow). It is wired into `USAGE.MD`, and `usageFrom` is dropped from Reg M-D. Measured in Playwright against the branch's dev server: an M-D team's Speed panel and Top builds list Heatran #3, Regidrago #6 and Regieleki #7, with the credit line. The same data has limits of its own, recorded in KI-9. When PR #20 merges, move this entry WHOLE to DONE.md. A Smogon M-D month could later replace the snapshot (`fetch-usage.mjs --reg md` is still not built).
+
+- RESULT: MERGED 2026-12-15 15:2x (e3e552f, owner "Yes, merge + deploy") and DEPLOYED 15:32 on docker1 (image `vgc-planner:e3e552f6e13a`, `/srv/vgc/conf/planner.env` PLANNER_TAG a62d36db7305 -> e3e552f6e13a, backup `planner.env.before-speedpanel`; `vc planner up -d --wait planner` healthy; http://192.168.40.10/ 200; the served bundle carries the Speed panel and the "Battle data provided by" credit, usage-md chunk served). NOT checked: the deployed page clicked through in a browser; the phone layout.
+
 ## 2026-12-03 12:3x — Reg M-D in the planner, the spreads fix, and the editor decision
 
 - **2026-12-03 10:3x — OWNER (via the pilot): "also we need to update vgc planner for reg m-d. see if the original repo is up to date if not update ours. I can't see the spreads".** Upstream phc4rdoso/vgc-planner (f29911d, 2026-11-11) had no Reg M-D. Merged: #16 (upstream sync, merge commit b1efa68) and #17 (Reg M-D, 6f82130; Fable MERGE after B-1 / B-2; check 380/380) -> main 4fd682d; deployed on docker1 as vgc-planner:4fd682d594d1 (back: PLANNER_TAG=02852038d635). Root cause of the missing spreads: species champions-mc.json lacks (Regidrago, Heatran, Regieleki, Latias, Dondozo, Tatsugiri…) got only the rule-problem line and no stat table. Verified in Chrome: the library (25 teams / 229 plans) intact; an M-D team shows its Reg M-D badge and full stat table. Reviews: homelab-migration/vgc/FABLE-REVIEW-PLANNER-16-17.md (local).
