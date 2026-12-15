@@ -29,6 +29,7 @@ import { openSpOptimizer } from '../sp-optimizer.ts';
 import { openSpeedTiers } from '../speed-tiers.ts';
 import { openMetaCalc } from '../meta-calc.ts';
 import { openTopBuilds } from '../top-builds.ts';
+import { mateTitle, usageCreditHTML, usagePhrase } from '../usage-source.ts';
 import { boxEstimates, estimatedToast, openTopTeams, topTeamsButton } from '../top-teams.ts';
 import { NAV_BUTTON, renderNav } from './sidebar.ts';
 import { teamTopbarHTML } from './team-topbar.ts';
@@ -301,7 +302,7 @@ function editorHTML(set: PokemonSet, dex: Dex): string {
     </div>
     <div class="ed-bottom">
       <div class="ed-moves"><label class="lbl">Moves <span class="hint">· only moves ${esc(species.name)} can legally have</span></label>${moveSlots}
-        ${mates.length ? `<div class="mates"><span class="lbl">Common teammates</span><div class="mate-row">${mates.slice(0, 6).map(([n, p]) => `<span class="mate" title="${esc(n)}: on ${p}% of its teams">${monIcon(n, 'xs')}${esc(n)}</span>`).join('')}</div></div>` : ''}
+        ${mates.length ? `<div class="mates"><span class="lbl">Common teammates</span><div class="mate-row">${mates.slice(0, 6).map(([n, p]) => `<span class="mate" title="${esc(mateTitle(n, p))}">${monIcon(n, 'xs')}${esc(n)}</span>`).join('')}</div></div>` : ''}
       </div>
       <div class="ed-stats">${statTable(set, species, dex)}${view.estimated.has(set.species) ? `<p class="hint est-note">${EST_CHIP} Filled in from Smogon usage because the team was published without it. Change any Stat Point to make it your own.</p>` : ''}</div>
     </div>
@@ -399,7 +400,7 @@ function wireEditor(main: HTMLElement, team: Team, sets: PokemonSet[], dex: Dex)
   const topBtn = qs('#ed-top-set', main);
   topBtn?.addEventListener('click', () => {
     openMenu(topBtn, dex.usageFor(species).flatMap((u) => [
-      { html: `<b>${esc(u.name)}</b>&nbsp;<span class="muted">on ${pct(u.usage)} of teams</span>`, run: () => apply(u, 0) },
+      { html: `<b>${esc(u.name)}</b>&nbsp;<span class="muted">${esc(usagePhrase(dex, u))}</span>`, run: () => apply(u, 0) },
       ...u.spreads.slice(0, 3).map(([nature, sp, p], si) => ({
         html: `<span class="menu-sub">${esc(nature)} · ${esc(spreadLine(sp))} <span class="muted">${pct(p)}</span></span>`,
         run: () => apply(u, si),
@@ -463,7 +464,8 @@ export function renderTeamView(main: HTMLElement, team: Team): void {
         <button class="btn sm ghost" id="undo-team"${view.undo.length ? '' : ' disabled'} title="Undo the last change (Ctrl+Z)">Undo</button>
         <button class="btn sm" id="toggle-paste" aria-expanded="${pasteOpen}" aria-controls="paste-box">${pasteOpen ? 'Hide paste' : mons.length ? 'Edit as text' : '<span class="d-only">Paste a team instead</span><span class="m-only">Paste instead</span>'}</button></div>
       ${tooMany}
-      ${dex?.usageStandIn ? `<p class="hint usage-standin">Usage figures here (Top builds, top sets, teammates, the meta speed list) are ${esc(dex.usageLabel)}'s, standing in: ${esc(dex.label)} has no Smogon usage stats yet (the first month is expected in January 2027).</p>` : ''}
+      ${dex?.usageStandIn ? `<p class="hint usage-standin">Usage figures here (Top builds, top sets, teammates, the Speed panel) are ${esc(dex.usageLabel)}'s, standing in: ${esc(dex.label)} has no usage stats of its own yet.</p>` : ''}
+      ${dex?.usage?.source ? `<p class="hint usage-standin">${esc(dex.label)} usage here (Top builds, top sets, teammates, the Speed panel) is a ${esc(dex.usage.source.fetched)} snapshot of a ranking, shown as #rank. ${usageCreditHTML(dex)}.</p>` : ''}
       ${mode === 'builder' && dex ? builderHTML(mons, dex) : `
       ${ruleProblems.length ? `<div class="problems">${ruleProblems.map((w) => `<div>${esc(w)}</div>`).join('')}</div>` : ''}
       <div class="mon-grid">${mons.map((m, i) => monCard(m, i, mons.length, i === editing, issues[i] ?? [])).join('')}${mons.length < size ? addSlot(mons.length) + empties : ''}</div>

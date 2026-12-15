@@ -20,6 +20,7 @@ import { MOVE_HEADER, moveOptions } from './builder-html.ts';
 import { ignoredItems, ignoredItemsMetaNote } from './calc-gaps.ts';
 import { applyDynamicStyles, esc, must } from './dom.ts';
 import { monIcon } from './icons.ts';
+import { usageCreditHTML, usageFigure, usageSourceText } from './usage-source.ts';
 import { attachPicker } from './picker.ts';
 import { FIELD_CHECKS, TERRAINS, WEATHERS, damaging } from './sp-optimizer.ts';
 
@@ -126,14 +127,13 @@ export function openMetaCalc(team: readonly PokemonSet[], slot: number, reg: Reg
 
   const intro = (dex: Dex | null): string => {
     const usage = dex?.usage;
-    const source = usage
-      ? `Smogon usage for ${esc(usage.month)}${dex.usageStandIn ? ` of ${esc(dex.usageLabel)}, standing in for ${esc(dex.label)} (it has no usage stats yet)` : ''}`
-      : 'usage stats';
+    const source = usage ? usageSourceText(dex) : 'usage stats';
     return `Every one of the ${state.size} most used Pokémon (${source}), each as its most common build: top item or Mega Stone, ability, moves and most common spread. `
       + (state.dir === 'out'
         ? 'One move from your Pokémon into each of them; the ruler is the fewest hits that can KO, with the chance.'
         : 'Each one’s most damaging move into your Pokémon; the ruler is the fewest hits that can KO it, with the chance.')
-      + ` Each hit is its own roll; Focus Sash and Sturdy hold the first hit. Not counted between hits: Leftovers, Sitrus Berry, Multiscale wearing off, crits.`;
+      + ` Each hit is its own roll; Focus Sash and Sturdy hold the first hit. Not counted between hits: Leftovers, Sitrus Berry, Multiscale wearing off, crits.`
+      + (usage?.source ? ` ${usageCreditHTML(dex)}.` : '');
   };
 
   const sync = (): void => {
@@ -165,7 +165,7 @@ export function openMetaCalc(team: readonly PokemonSet[], slot: number, reg: Reg
         const k = r.ruler;
         const sure = k && !k.immune && k.chance < 1 ? (k.sure ? `sure ${k.sure === 1 ? 'OHKO' : `${k.sure}HKO`}` : `not sure in ${MAX_RULER_HITS}`) : '';
         return `<div class="mc-row${inDir ? ' mc-in' : ''}">
-          <span class="mc-use hint">${r.usage.toFixed(1)}%</span>${monIcon(r.name, 'sm')}
+          <span class="mc-use hint">${esc(dexNow()?.usageByRank ? usageFigure(dexNow()!, r) : `${r.usage.toFixed(1)}%`)}</span>${monIcon(r.name, 'sm')}
           <span class="mc-name"><b>${esc(r.name)}</b>${r.set.item ? ` <span class="hint">@ ${esc(r.set.item)}</span>` : ''}${bad}</span>
           ${inDir ? `<span class="mc-move">${esc(r.move || '—')}</span>` : ''}
           ${r.error

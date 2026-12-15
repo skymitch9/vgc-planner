@@ -25,8 +25,9 @@ const read = <T>(file: string): T => JSON.parse(readFileSync(new URL(`../src/dat
 const MC_DATA = read<DexData>('champions-mc.json');
 const MD_DATA = read<DexData>('champions-md.json');
 const USAGE = read<UsageData>('usage-mc.json');
+const USAGE_MD = read<UsageData>('usage-md.json');
 const mc = new Dex(MC_DATA, USAGE);
-const md = new Dex(MD_DATA, USAGE);
+const md = new Dex(MD_DATA, USAGE_MD);
 
 /** A Reg M-D team made of what only M-D allows, written the way the owner's imported pastes are (EVs = Stat Points). */
 const MD_TEAM = `Regidrago @ Life Orb
@@ -127,11 +128,30 @@ test('MD_ONLY is exactly what the M-D data has and the M-C data has not (and M-C
   assert.equal(mc.label, 'Reg M-C');
 });
 
-test('Reg M-D has no usage stats of its own yet: its Dex carries M-C usage, marked as a stand-in', () => {
-  assert.equal(REGULATIONS.MD.usageFrom, 'MC');
-  assert.equal(md.usageStandIn, true);
-  assert.equal(md.usageLabel, 'Reg M-C');
+test('Reg M-D has its own usage (Pokémon Champions Battle Data snapshot, rank-based); no stand-in any more', () => {
+  assert.equal(REGULATIONS.MD.usageFrom, undefined);
+  assert.equal(USAGE_MD.format, MD_DATA.format);
+  assert.equal(md.usageStandIn, false);
+  assert.equal(md.usageLabel, 'Reg M-D');
+  assert.equal(md.usageByRank, true);
+  assert.equal(USAGE_MD.source?.url, 'https://championsbattledata.com/');
   assert.equal(mc.usageStandIn, false);
+  assert.equal(mc.usageByRank, false);
+  // The M-D newcomers are in it, with their rank, and every entry names a species and Mega the M-D Dex knows.
+  for (const name of ['Heatran', 'Regieleki', 'Regidrago']) {
+    const entry = USAGE_MD.mons.find((m) => m.name === name);
+    assert.ok(entry && entry.rank && entry.rank <= 30, `${name} is near the top`);
+    assert.equal(md.speciesRank(md.species(name)!), entry.rank);
+  }
+  for (const m of USAGE_MD.mons) {
+    const species = md.species(m.species);
+    assert.ok(species, m.species);
+    if (m.mega) assert.equal(md.megaFor(species, m.mega)?.name, m.name);
+    for (const [nature] of m.spreads) assert.ok(md.nature(nature), nature);
+  }
+  // Ordered by rank, so a top-N slice is the N best-ranked entries.
+  const ranks = USAGE_MD.mons.map((m) => m.rank!);
+  assert.deepEqual(ranks, [...ranks].sort((a, b) => a - b));
 });
 
 // ---- Finding a team's regulation ----------------------------------------------------------------------------------
