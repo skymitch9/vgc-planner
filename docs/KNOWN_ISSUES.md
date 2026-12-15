@@ -44,7 +44,7 @@ Each entry carries: Symptom · Status (ACCEPTED/WAIVED/BLOCKED/WATCHING) · Why 
 - **Status:** ACCEPTED.
 - **Why tolerated:** it is the proof that the meta speed list left the old view byte-for-byte unchanged; the failure is the data moving, not a bug.
 - **What would change it:** the first data refresh — then re-capture the hashes from main (the test's comment says how), or retire the check once the new view has shipped through one refresh.
-- **2026-12-15, branch `feat/speed-panel` ([PR #20](https://github.com/skymitch9/vgc-planner/pull/20), not merged):** the hash test is GONE. The Speed panel rewrite replaced both old views, and `tests/speed-tiers.test.ts` now asserts on inline fixtures plus named facts from the data (Heatran 129, Regieleki in the M-D top 10…), so a refresh can't break it by moving rows. Measured: `npm run check` 410/410 on the branch. Once PR #20 is merged, move this entry whole to DONE.md.
+- **2026-12-15, branch `feat/speed-panel` ([PR #20](https://github.com/skymitch9/vgc-planner/pull/20), not merged):** the hash test is GONE. The Speed panel rewrite replaced both old views, and `tests/speed-tiers.test.ts` asserts on inline fixtures. What still reads live data, and could move on a refresh: Heatran, Regieleki and Regidrago in the M-D top 30 (`speed-tiers.test.ts`, `regulation.test.ts`, ranked ≤30 there); Sneasler's M-C benchmarks (140/172/189, base stats only); the M-D entries resolving in the M-D Dex and being in rank order. None hashes rows any more. Measured: `npm run check` 410/410 on the branch. Once PR #20 is merged, move this entry whole to DONE.md.
 
 ## KI-7 · Reg M-D shows Reg M-C usage stats, as a stand-in (since 2026-12-03, PR feat/reg-md)
 

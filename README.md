@@ -34,7 +34,7 @@ Plan VGC matchups as flowchart gameplans for Pokémon Champions (Regulation M-C)
 
 **Top builds.** The format's Pokémon ranked by Smogon usage, each with its most used moves, items, abilities, Stat Point spreads and teammates. One click adds the most common build (or a chosen spread) to your team, respecting Species Clause and Item Clause.
 
-**Speed tiers.** Your team at its real Level 50 Speed (and each Mega's), in one list with the format's 40 most used Pokémon (their most common spread and the max-Speed benchmark). Toggles for Tailwind, Trick Room, Choice Scarf and a −1 / +1 Speed stage; ties are marked, and clicking one of your Pokémon counts the threats it outspeeds, ties and is slower than.
+**Speed.** A section of the team page (also behind the Speed tiers button): your team at its real Level 50 Speed (and each Mega's), in turn order with the format's top 30 / 60 / 100 used Pokémon on their most common set (usage rank, nature, Speed SP, ability, item), plus extra rows where the meta often runs a Choice Scarf or a Speed ability (Unburden, Swift Swim, Chlorophyll, Sand Rush, Slush Rush). Tailwind, a −6…+6 Speed stage and paralysis for each side, Trick Room and weather; ties are marked, and clicking one of your Pokémon counts what it outspeeds. A Benchmarks view shows the same Pokémon at Min / Max / Max+ Speed.
 
 **Top teams.** Load a published team from a [team feed](#team-feed) into any paste box, make it your team, or start a gameplan against it. Spreads the player didn't publish are filled in from usage and labelled *Estimated*.
 
