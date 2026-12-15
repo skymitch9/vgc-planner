@@ -69,6 +69,7 @@ The app serves every icon itself from `public/sprites`, in development and in pr
 | `npm run sprites` | Copy the whole vgc-multicalc sprites folder into `public/sprites` |
 | `npm run champions-data` | Rebuild `src/data/champions-mc.json` (legality) with Pokémon Showdown's validator (see [Legality and usage data](#legality-and-usage-data)) |
 | `npm run usage` | Rebuild `src/data/usage-mc.json` (Top builds) from Smogon's latest monthly stats |
+| `npm run usage:md` | Rebuild `src/data/usage-md.json` (Reg M-D usage) from Pokémon Champions Battle Data's API: a rank-based snapshot, credited in the UI |
 | `npm run check` | typecheck + lint + tests (what CI runs) |
 | `npm run dev:api` | The API Worker locally on :8787 (see [Accounts](#accounts-sign-in-with-discord-or-google)) |
 | `npm run db:migrate:local` | Create or update the local database tables |

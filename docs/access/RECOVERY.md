@@ -40,6 +40,7 @@ Upstream's `main` is NOT our `main` (see [CONTRIBUTING-UPSTREAM.md](CONTRIBUTING
 | Sprites → `public/sprites/` (~3,000 files, ~50 MB, sparse clone of robsonbittencourt/vgc-multicalc; Nintendo artwork, so gitignored) | `npm run sprites` (bash script) | NO — regenerate per checkout | DRILLED 2026-10-11 01:32 |
 | Legality data `src/data/champions-mc.json` | `npm run champions-data [path/to/pokemon-showdown]` | yes (committed) | INFERRED — only needed for a new regulation |
 | Top builds usage `src/data/usage-mc.json` | `npm run usage [YYYY-MM] [rating]` | yes (committed) | INFERRED |
+| Reg M-D usage `src/data/usage-md.json` (Pokémon Champions Battle Data snapshot, 2026-12-15) | `npm run usage:md` (about 150 requests, one at a time; needs `champions-md.json`) | yes (committed) | Ran once on 2026-12-15 (branch `feat/speed-panel`) |
 | Move effects / avatars | `npm run move-effects`, `npm run avatars` | yes (committed) | INFERRED |
 
 ## 4 · Run locally (machine state)
