@@ -303,7 +303,8 @@ export type SortKey = 'usage' | 'name' | 'damage' | 'ruler';
 export function sortRows(rows: readonly MetaRow[], key: SortKey, desc = false): MetaRow[] {
   const value = (r: MetaRow): number | string => {
     if (key === 'name') return r.name;
-    if (key === 'usage') return -r.usage;
+    // Rank-based data (Reg M-D) sorts by rank: its score is split across a species' forms, the rank is not.
+    if (key === 'usage') return r.rank ?? -r.usage;
     if (key === 'damage') return -r.pct[1];
     return rulerOrder(r.ruler, r.pct[1]);
   };

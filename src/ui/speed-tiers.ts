@@ -123,7 +123,7 @@ export function mountSpeedPanel(host: HTMLElement, dex: Dex, team: readonly Poke
         <span class="st-spread sp-ability">${esc(r.ability)}</span>
         <span class="st-spread sp-item">${item}</span></div>`;
     };
-    const head = `<div class="st-row sp-row st-head hint"><span class="st-spe">Speed</span><span></span><span class="st-name">Pokémon</span><span class="st-use">${dex.usageByRank ? 'Rank' : 'Usage'}</span><span>Nature · SP</span><span class="sp-ability">Ability</span><span class="sp-item">Item</span></div>`;
+    const head = `<div class="st-row sp-row st-head hint"><span class="st-spe">Speed</span><span></span><span class="st-name">Pokémon</span><span class="st-use">${dex.usageByRank ? 'Rank' : 'Usage'}</span><span class="st-spread">Nature · SP</span><span class="st-spread sp-ability">Ability</span><span class="st-spread sp-item">Item</span></div>`;
     list.innerHTML = rows.length ? head + rows.map(row).join('') : `<p class="hint">${mine.length ? 'No Pokémon match.' : 'No Pokémon on this team yet.'}</p>`;
     if (me) {
       const m = matchup(all, me.key, f.trickRoom);

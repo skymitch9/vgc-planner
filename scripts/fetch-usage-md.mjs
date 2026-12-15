@@ -48,7 +48,7 @@ const limit = limitArg >= 0 ? Number(args[limitArg + 1]) || MAX_MONS : MAX_MONS;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function get(url) {
-  const res = await fetch(url, { headers: { accept: 'application/json', 'user-agent': 'vgc-planner usage snapshot (build-time, cached)' } });
+  const res = await fetch(url, { headers: { accept: 'application/json', 'user-agent': 'usage-snapshot/1.0 (build-time, cached)' } });
   if (!res.ok) throw new Error(`${res.status} ${res.statusText} for ${url}`);
   return res.json();
 }
