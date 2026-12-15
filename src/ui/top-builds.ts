@@ -45,7 +45,7 @@ export function openTopBuilds(dex: Dex, team: readonly PokemonSet[], selectedSlo
   overlay.innerHTML = `<div class="modal wide" role="dialog" aria-modal="true" aria-label="Top builds">
     <div class="modal-head"><h2>Top builds · ${esc(dex.label)}</h2>
       <p>${dex.usageStandIn ? `<b>${esc(dex.label)} has no usage stats yet: these are ${esc(dex.usageLabel)}'s, standing in, so ${esc(dex.label)}'s new Pokémon are missing from them.</b> ` : ''}${usage.source
-        ? `Ranked by ${usageSourceText(dex)}: it publishes a rank, not a share of teams, and natures and Stat Point spreads separately (the spreads here pair them, assuming they are independent).`
+        ? `Usage from ${usageSourceText(dex)}: it publishes a rank (#1 is the most used), not a share of teams, and natures and Stat Point spreads separately (the spreads here pair them, assuming they are independent).`
         : `${usageSourceText(dex)}, ${usage.cutoff}+ rated games (${(usage.battles / 1e6).toFixed(2)}M battles).`} Click a Pokémon for its full breakdown.</p>
       ${usage.source ? `<p class="hint">${usageCreditHTML(dex)}</p>` : ''}
       <input class="input mt-s" id="tb-search" placeholder="Filter by Pokémon, move, item or type…" autocomplete="off"></div>
