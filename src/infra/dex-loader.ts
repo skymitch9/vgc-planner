@@ -19,6 +19,7 @@ const LEGALITY: Record<RegulationId, () => Promise<{ default: unknown }>> = {
 /** Usage stats by regulation; a regulation without its own uses the one named in its `usageFrom` (see regulation.ts). */
 const USAGE: Partial<Record<RegulationId, () => Promise<{ default: unknown }>>> = {
   MC: () => import('../data/usage-mc.json'),
+  MD: () => import('../data/usage-md.json'),
 };
 
 /**

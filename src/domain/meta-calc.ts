@@ -28,8 +28,10 @@ export interface MetaSet {
   key: string;
   /** Smogon's name, e.g. "Salamence-Mega". */
   name: string;
-  /** Percent of teams. */
+  /** Percent of teams (a rank-derived score for rank-based data). */
   usage: number;
+  /** The source's usage rank, for rank-based data. */
+  rank?: number;
   set: PokemonSet;
   /** Calculated as its Mega (a Mega usage entry). */
   mega: boolean;
@@ -38,7 +40,7 @@ export interface MetaSet {
 /** The `limit` most used Pokémon of the Dex's usage stats, each as its most common build. Empty without usage stats. */
 export function metaSets(dex: Dex, limit: number = META_SIZES[0]): MetaSet[] {
   return (dex.usage?.mons ?? []).slice(0, limit).map((mon) => ({
-    key: `meta-${mon.name}`, name: mon.name, usage: mon.usage, set: setFromUsage(mon, dex), mega: !!mon.mega,
+    key: `meta-${mon.name}`, name: mon.name, usage: mon.usage, rank: mon.rank, set: setFromUsage(mon, dex), mega: !!mon.mega,
   }));
 }
 
@@ -127,6 +129,8 @@ export interface MetaRow {
   /** The meta Pokémon's name ("Salamence-Mega"). */
   name: string;
   usage: number;
+  /** The source's usage rank, for rank-based data. */
+  rank?: number;
   /** The meta Pokémon's set (the defender going out, the attacker coming in). */
   set: PokemonSet;
   /** The move used (in the reverse direction, the meta Pokémon's best one). */
@@ -196,7 +200,7 @@ export function metaCalc(engine: CalcEngine, q: MetaCalcQuery): MetaRow[] {
   monFor(engine, q.attacker, q.asMega ?? true); // throws early when the calculator lacks the attacker
   const field = q.field ?? {};
   return q.defenders.map((d) => {
-    const base = { key: d.key, name: d.name, usage: d.usage, set: d.set, move: info.name };
+    const base = { key: d.key, name: d.name, usage: d.usage, rank: d.rank, set: d.set, move: info.name };
     try {
       const att = monFor(engine, q.attacker, q.asMega ?? true);
       const def = monFor(engine, d.set, d.mega);
@@ -223,7 +227,7 @@ export function metaThreats(engine: CalcEngine, q: MetaThreatQuery): MetaRow[] {
   monFor(engine, q.defender, q.asMega ?? true);
   const field = q.field ?? {};
   return q.attackers.map((a) => {
-    const base = { key: a.key, name: a.name, usage: a.usage, set: a.set };
+    const base = { key: a.key, name: a.name, usage: a.usage, rank: a.rank, set: a.set };
     let best: MetaRow | null = null;
     let lastError = '';
     let damaging = 0;
@@ -299,7 +303,8 @@ export type SortKey = 'usage' | 'name' | 'damage' | 'ruler';
 export function sortRows(rows: readonly MetaRow[], key: SortKey, desc = false): MetaRow[] {
   const value = (r: MetaRow): number | string => {
     if (key === 'name') return r.name;
-    if (key === 'usage') return -r.usage;
+    // Rank-based data (Reg M-D) sorts by rank: its score is split across a species' forms, the rank is not.
+    if (key === 'usage') return r.rank ?? -r.usage;
     if (key === 'damage') return -r.pct[1];
     return rulerOrder(r.ruler, r.pct[1]);
   };

@@ -20,15 +20,16 @@ export interface Regulation {
   maxMegas: number;
   teamSize: number;
   /**
-   * The regulation whose Smogon usage stats stand in for this one's, while it has none of its own (Reg M-D has no
-   * usage stats until its first month is published, January 2027). Absent when the regulation has its own.
+   * The regulation whose usage stats stand in for this one's, while it has none of its own (a new regulation before
+   * any usage data exists). Absent when the regulation has its own; Reg M-D has had its own since 2026-12-15
+   * (src/data/usage-md.json, from Pokémon Champions Battle Data).
    */
   usageFrom?: RegulationId;
 }
 
 export const REGULATIONS: Readonly<Record<RegulationId, Regulation>> = {
   MC: { id: 'MC', label: 'Reg M-C', showdown: 'gen9championsvgc2026regmc', maxMegas: 2, teamSize: 6 },
-  MD: { id: 'MD', label: 'Reg M-D', showdown: 'gen9championsvgc2026regmd', maxMegas: 2, teamSize: 6, usageFrom: 'MC' },
+  MD: { id: 'MD', label: 'Reg M-D', showdown: 'gen9championsvgc2026regmd', maxMegas: 2, teamSize: 6 },
 };
 export const REGULATION_IDS: readonly RegulationId[] = ['MC', 'MD'];
 

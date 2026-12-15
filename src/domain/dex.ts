@@ -5,8 +5,10 @@
  * - `src/data/champions-<reg>.json` (`npm run champions-data -- <showdown> --reg mc|md`): Pokémon Showdown's own
  *   TeamValidator decided every species, ability, item and learnable move for [Gen 9 Champions] VGC 2026 Reg M-C /
  *   Reg M-D.
- * - `src/data/usage-mc.json` (`npm run usage`): Smogon's monthly usage stats for Reg M-C. Reg M-D has none yet, so its
- *   Dex carries the M-C stats as a stand-in ({@link Dex.usageStandIn}).
+ * - `src/data/usage-mc.json` (`npm run usage`): Smogon's monthly usage stats for Reg M-C.
+ * - `src/data/usage-md.json` (`npm run usage:md`): a dated snapshot of Pokémon Champions Battle Data's Reg M-D ranking
+ *   and per-Pokémon tables. It has no usage percentages, so its `usage` is a rank-derived score ({@link Dex.usageByRank})
+ *   and every place it is shown credits the source ({@link UsageData.source}).
  *
  * No DOM here, so the same checks can run on a server.
  */
@@ -60,16 +62,33 @@ export interface UsageMon {
   species: string;
   /** The Mega Stone when `name` is a Mega. */
   mega?: string;
-  /** Percent of teams. */
+  /** Percent of teams; a rank-derived score instead when the data's `basis` is "rank" (show {@link rank} then). */
   usage: number;
+  /** The source's usage rank (rank-based data only). */
+  rank?: number;
   abilities: Share[];
   items: Share[];
   moves: Share[];
   /** [nature, "hp/atk/def/spa/spd/spe" Stat Points, percent]. */
   spreads: [string, string, number][];
+  /** Teammates; the share is 0 when the source ranks them without a percentage. */
   mates: Share[];
 }
-export interface UsageData { format: string; month: string; cutoff: number; battles: number; mons: UsageMon[] }
+/** Where usage data came from, when it isn't Smogon's: shown with an attribution link wherever the data is used. */
+export interface UsageSource { name: string; url: string; fetched: string; season: string; format: string; dataVersion: string }
+export interface UsageData {
+  format: string;
+  /** Smogon's month ("2026-09"), or the snapshot date for other sources. */
+  month: string;
+  cutoff: number;
+  battles: number;
+  mons: UsageMon[];
+  /** "rank": `usage` is a score derived from the source's rank, not a percent of teams. Absent: Smogon percentages. */
+  basis?: 'usage' | 'rank';
+  source?: UsageSource;
+  /** What the generator inferred, in words. */
+  notes?: string[];
+}
 
 /** "[Gen 9 Champions] VGC 2026 Reg M-D" -> "Reg M-D". */
 export const regulationLabel = (format: string): string => format.replace(/^\[[^\]]+\]\s*/, '').replace(/^VGC \d+\s*/, '');
@@ -113,6 +132,9 @@ export class Dex {
 
   /** The usage stats' own regulation ("Reg M-C"), for saying where a stand-in comes from. */
   get usageLabel(): string { return this.usage ? regulationLabel(this.usage.format) : ''; }
+
+  /** True when the usage figures are ranks (shown as "#3"), not percentages of teams. */
+  get usageByRank(): boolean { return this.usage?.basis === 'rank'; }
 
   /** A species by any spelling. A Mega name ("Garchomp-Mega-Z") resolves to its base species. */
   species(name: string): DexSpecies | null {
@@ -167,6 +189,11 @@ export class Dex {
 
   speciesUsage(species: DexSpecies): number {
     return this.usageFor(species).reduce((a, u) => a + u.usage, 0);
+  }
+
+  /** The species' usage rank in rank-based data (its forms share one rank); null when unranked or not rank-based. */
+  speciesRank(species: DexSpecies): number | null {
+    return this.usageFor(species)[0]?.rank ?? null;
   }
 }
 

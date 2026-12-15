@@ -14,13 +14,14 @@ export const pct = (n: number | undefined): string => (n === undefined ? '' : `$
 export function speciesOptions(dex: Dex): PickOption[] {
   return dex.speciesByUsage().map((s) => {
     const use = dex.speciesUsage(s);
+    const rank = dex.usageByRank ? dex.speciesRank(s) : null;
     return {
       value: s.name,
       search: `${s.name} ${s.types.join(' ')} ${(s.megas ?? []).map((m) => m.name).join(' ')}`.toLowerCase(),
-      group: use ? 'Used in Reg M-C' : 'Everything else allowed',
+      group: use ? `Used in ${dex.usageLabel}` : 'Everything else allowed',
       html: `${monIcon(s.name, 'xs')}<span class="pk-name">${esc(s.name)}${s.megas ? ' <span class="pk-tag">Mega</span>' : ''}</span>
         <span class="pk-types">${s.types.map(typeChip).join('')}</span>
-        <span class="pk-num">${bst(s)}</span><span class="pk-use">${use ? pct(use) : ''}</span>`,
+        <span class="pk-num">${bst(s)}</span><span class="pk-use">${rank ? `#${rank}` : use ? pct(use) : ''}</span>`,
     };
   });
 }

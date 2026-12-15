@@ -11,6 +11,7 @@ import { pct, typeChip } from './builder-html.ts';
 import { esc } from './dom.ts';
 import { itemIcon, monIcon } from './icons.ts';
 import { moveLabel } from './move-type.ts';
+import { mateTitle, usageCreditHTML, usageSourceText } from './usage-source.ts';
 
 export type ApplyBuild = (set: PokemonSet, replaceSlot: number | null) => void;
 
@@ -26,7 +27,7 @@ function detailHTML(mon: UsageMon, dex: Dex): string {
     <div class="tb-col"><h4>Spreads <span class="hint">(Stat Points)</span></h4>
       ${mon.spreads.map(([nature, sp, p], i) => `<div class="share spread"><span class="share-name"><b>${esc(nature)}</b> ${esc(spreadLine(sp) || 'none')}</span>
         <span class="share-pct">${pct(p)}</span><button class="btn sm" data-use-spread="${i}" title="Use this spread">Use</button></div>`).join('')}
-      ${mon.mates.length ? `<h4>Teammates</h4><div class="mate-row">${mon.mates.slice(0, 8).map(([n, p]) => `<span class="mate" title="On ${p}% of its teams">${monIcon(n, 'xs')}${esc(n)}</span>`).join('')}</div>` : ''}
+      ${mon.mates.length ? `<h4>Teammates</h4><div class="mate-row">${mon.mates.slice(0, 8).map(([n, p]) => `<span class="mate" title="${esc(mateTitle(n, p))}">${monIcon(n, 'xs')}${esc(n)}</span>`).join('')}</div>` : ''}
     </div></div>`;
 }
 
@@ -43,7 +44,10 @@ export function openTopBuilds(dex: Dex, team: readonly PokemonSet[], selectedSlo
   overlay.className = 'overlay';
   overlay.innerHTML = `<div class="modal wide" role="dialog" aria-modal="true" aria-label="Top builds">
     <div class="modal-head"><h2>Top builds · ${esc(dex.label)}</h2>
-      <p>${dex.usageStandIn ? `<b>${esc(dex.label)} has no usage stats yet (the first month is expected in January 2027): these are ${esc(dex.usageLabel)}'s, standing in, so ${esc(dex.label)}'s new Pokémon are missing from them.</b> ` : ''}Smogon usage for ${esc(usage.month)}${dex.usageStandIn ? ` (${esc(dex.usageLabel)})` : ''}, ${usage.cutoff}+ rated games (${(usage.battles / 1e6).toFixed(2)}M battles). Click a Pokémon for its full breakdown.</p>
+      <p>${dex.usageStandIn ? `<b>${esc(dex.label)} has no usage stats yet: these are ${esc(dex.usageLabel)}'s, standing in, so ${esc(dex.label)}'s new Pokémon are missing from them.</b> ` : ''}${usage.source
+        ? `Usage from ${usageSourceText(dex)}: it publishes a rank (#1 is the most used), not a share of teams, and natures and Stat Point spreads separately (the spreads here pair them, assuming they are independent).`
+        : `${usageSourceText(dex)}, ${usage.cutoff}+ rated games (${(usage.battles / 1e6).toFixed(2)}M battles).`} Click a Pokémon for its full breakdown.</p>
+      ${usage.source ? `<p class="hint">${usageCreditHTML(dex)}</p>` : ''}
       <input class="input mt-s" id="tb-search" placeholder="Filter by Pokémon, move, item or type…" autocomplete="off"></div>
     <div class="modal-body tb-list" id="tb-list"></div>
     <div class="modal-foot"><span class="hint tb-foot">${full ? `Your team is full: builds replace slot ${selectedSlot + 1}${selected ? ` (${esc(selected.species)})` : ''}.` : `Builds are added as slot ${team.length + 1}.`}</span><button class="btn" id="tb-close">Close</button></div></div>`;
@@ -71,13 +75,13 @@ export function openTopBuilds(dex: Dex, team: readonly PokemonSet[], selectedSlo
   const draw = (): void => {
     const rows = mons.filter(matches);
     list.innerHTML = rows.map((m) => {
-      const rank = usage.mons.indexOf(m) + 1;
+      const rank = m.rank ?? usage.mons.indexOf(m) + 1;
       const no = blocked(m);
       const top = setFromUsage(m, dex);
       return `<div class="tb-row${open === m.name ? ' open' : ''}" data-mon="${esc(m.name)}">
         <div class="tb-summary" role="button" tabindex="0" data-toggle="${esc(m.name)}">
           <span class="tb-rank">#${rank}</span>${monIcon(m.name, 'sm')}
-          <span class="tb-name"><b>${esc(m.name)}</b><span class="tb-use">${pct(m.usage)} of teams</span></span>
+          <span class="tb-name"><b>${esc(m.name)}</b><span class="tb-use">${dex.usageByRank ? '' : `${pct(m.usage)} of teams`}</span></span>
           <span class="tb-set">${top.item ? `${itemIcon(top.item, 'xs')}${esc(top.item)} · ` : ''}${top.moves.map((x) => moveLabel(x, { type: dex.move(x)?.type ?? null })).join(' / ')}</span>
           <button class="btn sm primary" data-add="${esc(m.name)}" ${no ? `disabled title="${esc(no)}"` : ''}>${full ? 'Replace' : 'Add'}</button>
         </div>${open === m.name ? detailHTML(m, dex) : ''}</div>`;
